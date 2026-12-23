@@ -7,6 +7,7 @@ This folder tracks important product, privacy, and technical decisions made for 
 | ADR | Title | Status | Date | Tags |
 | :--- | :--- | :--- | :--- | :--- |
 | [0001](0001-initial-mitracircle-baseline.md) | Initial MitraCircle Prototype Baseline | Accepted | 2026-12-23 | `baseline`, `product-scope`, `frontend`, `prototype`, `onboarding`, `discovery`, `chat`, `privacy`, `safety`, `hyderabad` |
+| [0002](0002-chat-starters-safety-and-search-fallback.md) | Chat Starter Prompts, In-Chat Safety Menu, and Empty-Search Fallback | Accepted | 2026-12-23 | `chat`, `discovery`, `filters`, `safety`, `blocking`, `moderation`, `ui`, `prototype` |
 
 ## Standard Tags
 
