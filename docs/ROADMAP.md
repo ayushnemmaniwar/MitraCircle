@@ -48,10 +48,17 @@ For *why* we made key product/tech decisions, see [`docs/adr/`](adr/README.md).
 ## Up Next (MVP Polish Before First 50 Real Users)
 
 ### High Priority
+- [ ] **Make app fully compatible with iOS** *(alongside Android)*:
+  - [ ] Generate `mobile/ios/` on a Mac with Xcode (`flutter create --platforms=ios .`)
+  - [ ] Apply 1024px **MitraCircle** icon (`mobile/assets/icon/mitracircle_icon.png`) and set display name to `MitraCircle`
+  - [ ] Configure iOS deep link (`CFBundleURLTypes` for `io.mitracircle.app://login-callback/`) for email confirmation & Google Sign-In
+  - [ ] Configure iOS push notifications (`GoogleService-Info.plist` + APNs key in Firebase)
+  - [ ] Add **Sign in with Apple** (required on iOS alongside Google Sign-In)
+- [ ] **Real 2-person end-to-end testing on Android AND iOS** — full loop across two real accounts & both platforms (Sign up / Google login → Onboarding → Edit Profile → Discover & Filters → Request → Accept → Chat → Push while app is closed → Block / Report)
+- [ ] **Android launcher icon polish** — full-bleed adaptive icon on Pixel / Android 8+ (in PR #20)
 - [ ] **Profile photo (avatar) upload** — let users pick/replace a photo in Edit Profile & Onboarding (Storage bucket is already live)
 - [ ] **Real-world chat reliability** — failed-send error/retry button instead of silently ignoring offline errors, plus lighter incremental Realtime message updates
 - [ ] **Blocked users list + Unblock** — let users review and unblock people from Profile
-- [ ] **Real 2-person end-to-end test** — test full loop across two real accounts (Sign up → Discover → Request → Accept → Chat → Push while app is closed → Block)
 
 ### Medium Priority (Trust & UX)
 - [ ] **In-app notifications inbox** — view past alerts and mark them read (`public.notifications` table is already live)
@@ -68,9 +75,8 @@ For *why* we made key product/tech decisions, see [`docs/adr/`](adr/README.md).
 ### Store Requirements
 - [ ] **In-app Delete Account** button (required by Google Play & Apple App Store)
 - [ ] **Privacy Policy & Terms** page + Safety guidelines link
-- [ ] **Unique Android `applicationId`** (replace `com.example.mitracircle` before Play Store upload) + release signing keystore
 - [ ] **Native launch screen** (`flutter_native_splash`) so cold starts don't flash white
-- [ ] **iOS build & TestFlight** — run `flutter create --platforms=ios .` on a Mac with Xcode, apply 1024px icon, add deep link (`CFBundleURLTypes`), **Sign in with Apple**, and APNs push key
+- [ ] **Android Play Store & iOS TestFlight/App Store release** — unique bundle/application ID (replace `com.example.mitracircle`), release signing keystore, TestFlight & Play Internal Testing builds
 
 ### Growth & Optional Social Auth
 - [ ] **LinkedIn (OIDC) sign-in** — create real LinkedIn Developer app credentials and add button to Login screen
