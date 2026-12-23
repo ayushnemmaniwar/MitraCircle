@@ -5,10 +5,10 @@ import {
   MoreHorizontal, Plus, Search, Send, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, UserRound,
   Users, X, Zap,
 } from 'lucide-react'
-import { Avatar, CloseButton, ConnectionAction, EmptyState, ProfileCard, SendButton } from './components'
+import { Avatar, CloseButton, ConnectionAction, EmptyState, ProfileCard, SendButton, VerifiedBadge } from './components'
 import { createInitialData, interestOptions, languageOptions, localities } from './data/mockUsers'
 import type { AppData, ConnectionRequest, Page, Profile } from './types'
-import { emptyFilters, filterProfiles, isConnected, matchingScore, pendingRequest, profileCompletion, sharedDetails, timeLabel, type SearchFilters } from './utils'
+import { detectVerification, emptyFilters, filterProfiles, isConnected, matchingScore, pendingRequest, profileCompletion, sharedDetails, timeLabel, type SearchFilters } from './utils'
 import './styles.css'
 
 const storageKey = 'mitracircle-prototype-v1'
@@ -246,12 +246,15 @@ function DiscoverPage({ data, users, onOpen, onConnect, onMessage, onSearch }: {
 function SearchPage({ data, users, onOpen, onConnect, onMessage }: { data: AppData; users: Profile[]; onOpen: (profile: Profile) => void; onConnect: (profile: Profile) => void; onMessage: (profile: Profile) => void }) {
   const [filters, setFilters] = useState<SearchFilters>({ ...emptyFilters, city: data.currentUser.city })
   const [draft, setDraft] = useState<SearchFilters>({ ...emptyFilters, city: data.currentUser.city })
-  const results = useMemo(() => filterProfiles(users, filters, data.currentUser), [users, filters, data.currentUser])
+  const [verifiedOnly, setVerifiedOnly] = useState(false)
+  const rawResults = useMemo(() => filterProfiles(users, filters, data.currentUser), [users, filters, data.currentUser])
+  const results = useMemo(() => verifiedOnly ? rawResults.filter((profile) => profile.verified) : rawResults, [rawResults, verifiedOnly])
   const broaderMatches = useMemo(() => {
     if (results.length > 0) return []
-    const cityFallback = users.filter((profile) => !filters.city || profile.city === filters.city)
-    return [...(cityFallback.length ? cityFallback : users)].sort((a, b) => matchingScore(data.currentUser, b) - matchingScore(data.currentUser, a)).slice(0, 3)
-  }, [results.length, users, filters.city, data.currentUser])
+    const eligible = users.filter((profile) => !verifiedOnly || profile.verified)
+    const cityFallback = eligible.filter((profile) => !filters.city || profile.city === filters.city)
+    return [...(cityFallback.length ? cityFallback : eligible)].sort((a, b) => matchingScore(data.currentUser, b) - matchingScore(data.currentUser, a)).slice(0, 3)
+  }, [results.length, users, filters.city, data.currentUser, verifiedOnly])
   const selectOptions = {
     city: [...new Set(users.map((user) => user.city))],
     locality: localities,
@@ -278,6 +281,7 @@ function SearchPage({ data, users, onOpen, onConnect, onMessage }: { data: AppDa
     const cleared = { ...emptyFilters }
     setDraft(cleared)
     setFilters(cleared)
+    setVerifiedOnly(false)
   }
   return (
     <>
@@ -289,6 +293,7 @@ function SearchPage({ data, users, onOpen, onConnect, onMessage }: { data: AppDa
           <div className="filter-grid">
             {filtersList.map(([key, label, options]) => <label className="filter-field" key={key}><span>{label}</span><select value={key === 'radius' && draft.radius ? `${draft.radius} km` : draft[key]} onChange={(event) => updateDraft(key, event.target.value)}><option value="">Any {label.toLowerCase()}</option>{options.map((option) => <option key={option} value={option}>{option}</option>)}</select><ChevronDown size={14} /></label>)}
           </div>
+          <label className="verified-filter-toggle"><input type="checkbox" checked={verifiedOnly} onChange={(event) => setVerifiedOnly(event.target.checked)} /><span>Verified profiles only</span></label>
           <div className="filter-footnote"><ShieldCheck size={15} /><span>We only show approximate distance — never exact locations.</span></div>
           <button className="button button-primary apply-button" onClick={() => setFilters({ ...draft })}>Apply filters <ArrowRight size={16} /></button>
         </aside>
@@ -334,7 +339,7 @@ function ConnectionsPage({ data, onOpen, onMessage, onUpdate, onDiscover }: {
           <div className="connection-list">{requests.map(({ request, profile }) => {
             const inbound = request.toId === data.currentUser.id
             return <article className="connection-row" key={request.id}>
-              <button className="connection-profile" onClick={() => onOpen(profile)}><Avatar profile={profile} size="md" /><span className="connection-copy"><strong>{profile.name}</strong><small>{profile.profession} at {profile.company || '—'}</small><small className="connection-context">{profile.city} · {profile.college || profile.locality}</small></span></button>
+              <button className="connection-profile" onClick={() => onOpen(profile)}><Avatar profile={profile} size="md" /><span className="connection-copy"><strong>{profile.name} <VerifiedBadge profile={profile} /></strong><small>{profile.profession} at {profile.company || '—'}</small><small className="connection-context">{profile.city} · {profile.college || profile.locality}</small></span></button>
               <div className="connection-meta">{tab === 'connections' ? <span className="status-pill status-connected"><Check size={13} /> Connected</span> : <span className="request-date">{timeLabel(request.createdAt)}</span>}
                 <div className="connection-actions">
                   {tab === 'connections' ? <button className="button button-primary button-small" onClick={() => onMessage(profile)}><MessageCircle size={15} /> Message</button> :
@@ -468,7 +473,7 @@ function MyProfilePage({ data, onSave, onReset, onCreateAccount }: { data: AppDa
           <div className="profile-cover"><span className="cover-orbit cover-orbit-one" /><span className="cover-orbit cover-orbit-two" /><span className="cover-shape">✦</span></div>
           <div className="profile-summary-card">
             <div className="profile-summary-avatar"><Avatar profile={profile} size="xl" /></div>
-            <div className="summary-info"><div className="summary-title"><div><h2>{profile.name}{profile.age ? <span>, {profile.age}</span> : null}</h2><p>{profile.profession || 'Your role'}{profile.company ? ` at ${profile.company}` : ''}</p></div><span className={`status-pill ${profile.visible ? 'status-connected' : 'status-pending'}`}><span className={profile.visible ? 'green-dot' : ''} /> {profile.visible ? 'Visible' : 'Hidden'}</span></div><div className="summary-location"><MapPin size={15} /> {profile.locality ? `${profile.locality}, ` : ''}{profile.city} <span>·</span> From {profile.hometown || '—'}</div><p className="profile-bio">{profile.bio || 'Add a short introduction to help your future friends get to know you.'}</p><div className="summary-stats"><span><Users size={15} /> {connectionsIds(data).size} connections</span><span><MapPin size={15} /> {cityUsers} people nearby</span></div></div>
+            <div className="summary-info"><div className="summary-title"><div><h2>{profile.name}{profile.age ? <span>, {profile.age}</span> : null} <VerifiedBadge profile={profile} showLabel /></h2><p>{profile.profession || 'Your role'}{profile.company ? ` at ${profile.company}` : ''}</p></div><span className={`status-pill ${profile.visible ? 'status-connected' : 'status-pending'}`}><span className={profile.visible ? 'green-dot' : ''} /> {profile.visible ? 'Visible' : 'Hidden'}</span></div><div className="summary-location"><MapPin size={15} /> {profile.locality ? `${profile.locality}, ` : ''}{profile.city} <span>·</span> From {profile.hometown || '—'}</div><p className="profile-bio">{profile.bio || 'Add a short introduction to help your future friends get to know you.'}</p><div className="summary-stats"><span><Users size={15} /> {connectionsIds(data).size} connections</span><span><MapPin size={15} /> {cityUsers} people nearby</span></div></div>
           </div>
           <div className="profile-details-card">
             <div className="detail-block"><span className="detail-icon"><GraduationCap size={17} /></span><div><small>EDUCATION</small><strong>{profile.college || 'Add your college'}</strong><span>{profile.school || 'Add your school'}{profile.graduationYear ? ` · Class of ${profile.graduationYear}` : ''}</span></div></div>
@@ -497,7 +502,7 @@ function ProfileModal({ profile, data, onClose, onConnect, onMessage, onBlock, o
   const request = pendingRequest(data, profile.id)
   return <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}><section className="profile-modal" role="dialog" aria-modal="true" aria-label={`${profile.name}'s profile`}>
     <div className="modal-cover"><img src={profile.avatar} alt="" /><CloseButton onClick={onClose} />{!previewOnly && <div className="profile-modal-menu"><button className="icon-button" aria-label="More profile options" onClick={() => setMenuOpen(!menuOpen)}><MoreHorizontal size={20} /></button>{menuOpen && <div className="dropdown-menu"><button onClick={() => { onReport?.(); setMenuOpen(false) }}>Report profile</button><button className="danger-text" onClick={onBlock}>Block this person</button></div>}</div>}</div>
-    <div className="modal-content">{previewOnly && <span className="eyebrow preview-label">PROFILE PREVIEW · HOW OTHERS SEE YOU</span>}<div className="modal-profile-heading"><Avatar profile={profile} size="lg" /><div><h2>{profile.name}{profile.age ? <span>, {profile.age}</span> : null}</h2><p>{profile.profession}{profile.company ? ` at ${profile.company}` : ''}</p></div></div>
+    <div className="modal-content">{previewOnly && <span className="eyebrow preview-label">PROFILE PREVIEW · HOW OTHERS SEE YOU</span>}<div className="modal-profile-heading"><Avatar profile={profile} size="lg" /><div><h2>{profile.name}{profile.age ? <span>, {profile.age}</span> : null} <VerifiedBadge profile={profile} showLabel /></h2><p>{profile.profession}{profile.company ? ` at ${profile.company}` : ''}</p></div></div>
       <div className="modal-location"><MapPin size={15} /> {profile.locality}, {profile.city}{profile.city === data.currentUser.city && profile.distance > 0 ? ` · ${profile.distance} km away` : ''}</div>
       <p className="modal-bio">{profile.bio}</p>
       <div className="modal-facts"><div><GraduationCap size={16} /><span><small>COLLEGE</small><strong>{profile.college || 'Not shared'}</strong><small>{profile.school || ''}{profile.graduationYear ? ` · ${profile.graduationYear}` : ''}</small></span></div><div><BriefcaseBusiness size={16} /><span><small>WORK</small><strong>{profile.company || profile.profession || 'Not shared'}</strong><small>{profile.profession}</small></span></div><div><Home size={16} /><span><small>HOMETOWN</small><strong>{profile.hometown || 'Not shared'}</strong></span></div></div>
@@ -524,12 +529,13 @@ function RegistrationPage({ onComplete, onBack }: { onComplete: (profile: Profil
       setStep(2)
       return
     }
+    const verification = detectVerification(fields.email)
     const newProfile: Profile = {
       id: `member-${makeId()}`, name: fields.name.trim(), email: fields.email.trim(), age: fields.age ? Number(fields.age) : undefined,
       gender: '', bio: fields.bio.trim(), city: fields.city.trim(), locality: fields.locality.trim(), hometown: '', radius: 10,
       school: '', college: fields.college.trim(), graduationYear: '', company: fields.company.trim(), previousCompany: '',
       profession: '', languages, interests, avatar: fields.avatar || `https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(fields.name)}`,
-      joinedAt: new Date().toISOString(), distance: 0, visible: true,
+      joinedAt: new Date().toISOString(), distance: 0, visible: true, ...verification,
     }
     onComplete(newProfile)
   }
@@ -540,7 +546,7 @@ function RegistrationPage({ onComplete, onBack }: { onComplete: (profile: Profil
       <div className="onboarding-form-card"><div className="onboarding-progress"><span>STEP {step} OF 2</span><div className="progress-track"><span style={{ width: step === 1 ? '50%' : '100%' }} /></div></div>
         <h2>{step === 1 ? 'Let’s get you started' : 'Make it feel like you'}</h2><p>{step === 1 ? 'Create your account. It only takes a moment.' : 'A few details help people find something in common.'}</p>
         <form onSubmit={continueRegistration} noValidate>
-          {step === 1 ? <div className="signup-fields"><label>Your name<input autoFocus value={fields.name} onChange={(event) => update('name', event.target.value)} placeholder="e.g. Ayush Nemmaniwar" /></label><label>Email address<input type="email" value={fields.email} onChange={(event) => update('email', event.target.value)} placeholder="you@example.com" /></label><label>Create a password<input type="password" value={fields.password} onChange={(event) => update('password', event.target.value)} placeholder="At least 6 characters" /></label><div className="signup-row"><label>Current city<input value={fields.city} onChange={(event) => update('city', event.target.value)} /></label><label>Age <span className="optional-label">optional</span><input type="number" min="18" max="100" value={fields.age} onChange={(event) => update('age', event.target.value)} placeholder="25" /></label></div></div> :
+          {step === 1 ? <div className="signup-fields"><label>Your name<input autoFocus value={fields.name} onChange={(event) => update('name', event.target.value)} placeholder="e.g. Ayush Nemmaniwar" /></label><label>Email address <span className="optional-label">use college/work email for a ✓ badge</span><input type="email" value={fields.email} onChange={(event) => update('email', event.target.value)} placeholder="you@company.com or you@college.edu" /></label><label>Create a password<input type="password" value={fields.password} onChange={(event) => update('password', event.target.value)} placeholder="At least 6 characters" /></label><div className="signup-row"><label>Current city<input value={fields.city} onChange={(event) => update('city', event.target.value)} /></label><label>Age <span className="optional-label">optional</span><input type="number" min="18" max="100" value={fields.age} onChange={(event) => update('age', event.target.value)} placeholder="25" /></label></div></div> :
             <div className="signup-fields"><div className="signup-row"><label>Current locality<input value={fields.locality} onChange={(event) => update('locality', event.target.value)} placeholder="e.g. Kondapur" /></label><label>College <span className="optional-label">optional</span><input value={fields.college} onChange={(event) => update('college', event.target.value)} placeholder="Your college" /></label></div><label>Current company <span className="optional-label">optional</span><input value={fields.company} onChange={(event) => update('company', event.target.value)} placeholder="Where you work" /></label><label>Profile photo URL <span className="optional-label">optional</span><input value={fields.avatar} onChange={(event) => update('avatar', event.target.value)} placeholder="Paste an image URL" /></label><label>A little about you <span className="optional-label">optional</span><textarea rows={2} value={fields.bio} onChange={(event) => update('bio', event.target.value)} placeholder="A short intro for your future friends" /></label><MultiSelect label="Languages" options={languageOptions} selected={languages} onChange={setLanguages} /><MultiSelect label="Interests" options={interestOptions} selected={interests} onChange={setInterests} /></div>}
           {error && <p className="form-error">{error}</p>}
           <div className="signup-actions">{step === 2 && <button className="button button-quiet" type="button" onClick={() => { setStep(1); setError('') }}>Back</button>}<button className="button button-primary signup-continue" type="submit">{step === 1 ? <>Continue <ArrowRight size={16} /></> : <>Find my circle <Sparkles size={16} /></>}</button></div>
