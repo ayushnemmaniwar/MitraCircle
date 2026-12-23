@@ -42,6 +42,13 @@ export const emptyFilters: SearchFilters = {
   company: '', hometown: '', language: '', interest: '', sort: 'relevance',
 }
 
+export const areaProximityLabel = (user: Profile, other: Profile): '' | 'Same area' | 'Nearby' | 'Same city' => {
+  if (!other.city || other.city !== user.city) return ''
+  if (user.locality && other.locality && user.locality === other.locality) return 'Same area'
+  if (other.distance > 0 && other.distance <= 6) return 'Nearby'
+  return 'Same city'
+}
+
 export const filterProfiles = (profiles: Profile[], filters: SearchFilters, currentUser: Profile) => {
   const query = filters.query.trim().toLowerCase()
   const results = profiles.filter((profile) => {
@@ -49,7 +56,12 @@ export const filterProfiles = (profiles: Profile[], filters: SearchFilters, curr
     if (query && ![profile.name, profile.college, profile.school, profile.company, profile.locality, profile.city, profile.hometown, ...profile.languages, ...profile.interests].some((field) => field.toLowerCase().includes(query))) return false
     if (filters.city && profile.city !== filters.city) return false
     if (filters.locality && profile.locality !== filters.locality) return false
-    if (filters.radius && (profile.city !== currentUser.city || profile.distance > Number(filters.radius))) return false
+    if (filters.radius) {
+      const band = areaProximityLabel(currentUser, profile)
+      if (filters.radius === 'Same area' && band !== 'Same area') return false
+      if (filters.radius === 'Nearby' && band !== 'Same area' && band !== 'Nearby') return false
+      if (filters.radius === 'Same city' && profile.city !== currentUser.city) return false
+    }
     if (filters.college && profile.college !== filters.college) return false
     if (filters.school && profile.school !== filters.school) return false
     if (filters.company && profile.company !== filters.company) return false
@@ -58,7 +70,13 @@ export const filterProfiles = (profiles: Profile[], filters: SearchFilters, curr
     if (filters.interest && !profile.interests.includes(filters.interest)) return false
     return true
   })
-  if (filters.sort === 'distance') return results.sort((a, b) => a.distance - b.distance)
+  if (filters.sort === 'distance') {
+    const rank = (profile: Profile) => {
+      const band = areaProximityLabel(currentUser, profile)
+      return band === 'Same area' ? 0 : band === 'Nearby' ? 1 : band === 'Same city' ? 2 : 3
+    }
+    return results.sort((a, b) => rank(a) - rank(b) || matchingScore(currentUser, b) - matchingScore(currentUser, a))
+  }
   if (filters.sort === 'recent') return results.sort((a, b) => b.joinedAt.localeCompare(a.joinedAt))
   return results.sort((a, b) => matchingScore(currentUser, b) - matchingScore(currentUser, a))
 }

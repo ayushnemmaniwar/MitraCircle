@@ -8,7 +8,7 @@ import {
 import { Avatar, CloseButton, ConnectionAction, EmptyState, ProfileCard, SendButton } from './components'
 import { createInitialData, interestOptions, languageOptions, localities } from './data/mockUsers'
 import type { AppData, ConnectionRequest, Page, Profile } from './types'
-import { emptyFilters, filterProfiles, isConnected, matchingScore, pendingRequest, profileCompletion, sharedDetails, timeLabel, type SearchFilters } from './utils'
+import { areaProximityLabel, emptyFilters, filterProfiles, isConnected, matchingScore, pendingRequest, profileCompletion, sharedDetails, timeLabel, type SearchFilters } from './utils'
 import './styles.css'
 
 const storageKey = 'mitracircle-prototype-v1'
@@ -254,15 +254,14 @@ function SearchPage({ data, users, onOpen, onConnect, onMessage }: { data: AppDa
     interest: interestOptions,
   }
   const filtersList: [keyof SearchFilters, string, string[]][] = [
-    ['city', 'City', selectOptions.city], ['locality', 'Locality', selectOptions.locality],
-    ['radius', 'Within', ['1', '3', '5', '10', '25'].map((value) => `${value} km`)],
+    ['city', 'City', selectOptions.city], ['locality', 'Area', selectOptions.locality],
+    ['radius', 'How close', ['Same area', 'Nearby', 'Same city']],
     ['college', 'College', selectOptions.college], ['school', 'School', selectOptions.school],
     ['company', 'Company', selectOptions.company], ['hometown', 'Hometown', selectOptions.hometown],
     ['language', 'Language', selectOptions.language], ['interest', 'Interest', selectOptions.interest],
   ]
   function updateDraft(key: keyof SearchFilters, value: string) {
-    const normalized = key === 'radius' ? value.replace(' km', '') : value
-    setDraft((current) => ({ ...current, [key]: normalized }))
+    setDraft((current) => ({ ...current, [key]: value }))
   }
   const activeFilters = filtersList.filter(([key]) => Boolean(filters[key]))
   function clearFilters() {
@@ -278,14 +277,14 @@ function SearchPage({ data, users, onOpen, onConnect, onMessage }: { data: AppDa
           <div className="filter-title"><div><SlidersHorizontal size={16} /><strong>Filters</strong></div><button className="text-link" onClick={clearFilters}>Clear all</button></div>
           <label className="search-label">Search by name or keyword<div className="search-input-wrap"><Search size={17} /><input placeholder="People, colleges, companies..." value={draft.query} onChange={(event) => updateDraft('query', event.target.value)} /></div></label>
           <div className="filter-grid">
-            {filtersList.map(([key, label, options]) => <label className="filter-field" key={key}><span>{label}</span><select value={key === 'radius' && draft.radius ? `${draft.radius} km` : draft[key]} onChange={(event) => updateDraft(key, event.target.value)}><option value="">Any {label.toLowerCase()}</option>{options.map((option) => <option key={option} value={option}>{option}</option>)}</select><ChevronDown size={14} /></label>)}
+            {filtersList.map(([key, label, options]) => <label className="filter-field" key={key}><span>{label}</span><select value={draft[key]} onChange={(event) => updateDraft(key, event.target.value)}><option value="">Any {label.toLowerCase()}</option>{options.map((option) => <option key={option} value={option}>{option}</option>)}</select><ChevronDown size={14} /></label>)}
           </div>
-          <div className="filter-footnote"><ShieldCheck size={15} /><span>We only show approximate distance — never exact locations.</span></div>
+          <div className="filter-footnote"><ShieldCheck size={15} /><span>We only show general areas like Kondapur or Madhapur — never exact distances or street locations.</span></div>
           <button className="button button-primary apply-button" onClick={() => setFilters({ ...draft })}>Apply filters <ArrowRight size={16} /></button>
         </aside>
         <section className="search-results">
-          <div className="results-top"><div><strong>{results.length}</strong> people in your circle{filters.city && <> in <strong>{filters.city}</strong></>}</div><label className="sort-select"><ArrowDownUp size={14} /><span>Sort by</span><select value={filters.sort} onChange={(event) => { const sort = event.target.value as SearchFilters['sort']; setFilters((current) => ({ ...current, sort })); setDraft((current) => ({ ...current, sort })) }}><option value="relevance">Relevance</option><option value="distance">Distance</option><option value="recent">Recently joined</option></select></label></div>
-          {activeFilters.length > 0 && <div className="active-chips">{activeFilters.map(([key, label]) => <button className="filter-chip" key={key} onClick={() => { updateDraft(key, ''); setFilters((current) => ({ ...current, [key]: '' })) }}>{label}: {key === 'radius' ? `${filters[key]} km` : filters[key]} <X size={13} /></button>)}</div>}
+          <div className="results-top"><div><strong>{results.length}</strong> people in your circle{filters.city && <> in <strong>{filters.city}</strong></>}</div><label className="sort-select"><ArrowDownUp size={14} /><span>Sort by</span><select value={filters.sort} onChange={(event) => { const sort = event.target.value as SearchFilters['sort']; setFilters((current) => ({ ...current, sort })); setDraft((current) => ({ ...current, sort })) }}><option value="relevance">Relevance</option><option value="distance">Same area first</option><option value="recent">Recently joined</option></select></label></div>
+          {activeFilters.length > 0 && <div className="active-chips">{activeFilters.map(([key, label]) => <button className="filter-chip" key={key} onClick={() => { updateDraft(key, ''); setFilters((current) => ({ ...current, [key]: '' })) }}>{label}: {filters[key]} <X size={13} /></button>)}</div>}
           {results.length ? <div className="profile-grid search-grid">{results.map((profile) => <ProfileCard key={profile.id} profile={profile} data={data} onOpen={onOpen} onConnect={onConnect} onMessage={onMessage} />)}</div> : <EmptyState icon={Search} title="No people found just yet" description="Try broadening your search or removing a filter to discover more people." action="Clear filters" onAction={clearFilters} />}
         </section>
       </div>
@@ -403,7 +402,7 @@ function ProfileForm({ profile, onSave, onCancel }: { profile: Profile; onSave: 
       <label>Current city<input value={draft.city} onChange={(event) => change('city', event.target.value)} required /></label>
       <label>Current locality<input value={draft.locality} onChange={(event) => change('locality', event.target.value)} /></label>
       <label>Hometown<input value={draft.hometown} onChange={(event) => change('hometown', event.target.value)} /></label>
-      <label>Discovery radius<select value={draft.radius} onChange={(event) => change('radius', Number(event.target.value))}>{[1, 3, 5, 10, 25].map((radius) => <option key={radius} value={radius}>{radius} km</option>)}</select></label>
+      <label>Discovery range<select value={draft.radius <= 3 ? 3 : draft.radius <= 6 ? 6 : 25} onChange={(event) => change('radius', Number(event.target.value))}><option value={3}>Same area</option><option value={6}>Nearby areas</option><option value={25}>Whole city</option></select></label>
       <label>School<input value={draft.school} onChange={(event) => change('school', event.target.value)} /></label>
       <label>College<input value={draft.college} onChange={(event) => change('college', event.target.value)} /></label>
       <label>Graduation year<input value={draft.graduationYear} onChange={(event) => change('graduationYear', event.target.value)} /></label>
@@ -450,7 +449,7 @@ function MyProfilePage({ data, onSave, onReset, onCreateAccount }: { data: AppDa
         </section>
         <aside className="profile-sidebar">
           <section className="completion-card"><div className="completion-title"><div><span className="eyebrow">YOUR PROFILE</span><strong>{completion}% complete</strong></div><span className="completion-spark"><Sparkles size={18} /></span></div><div className="progress-track"><span style={{ width: `${completion}%` }} /></div><p>A thoughtful profile helps people find more reasons to say hello.</p><button className="text-link" onClick={() => setEditing(true)}>Complete your profile <ArrowRight size={14} /></button></section>
-          <section className="privacy-card"><div className="privacy-card-icon"><ShieldCheck size={18} /></div><h3>Your privacy, your way</h3><p>You’re in control of who can discover your profile and what you share.</p><button className="privacy-toggle-row" aria-pressed={profile.visible} onClick={() => onSave({ ...profile, visible: !profile.visible })}><span>Profile visibility <small className="visibility-state">{profile.visible ? 'Visible' : 'Hidden'}</small></span><span className={`switch ${profile.visible ? 'switch-on' : ''}`}><i /></span></button><div className="privacy-controls"><p>{profile.visible ? 'Your profile is visible to people who match your discovery filters.' : 'Your profile is hidden from discovery. You can still chat with connections.'}</p><span className="privacy-radius">Discovery radius: <strong>{profile.radius} km</strong><button className="text-link" onClick={() => setEditing(true)}>Change</button></span></div></section>
+          <section className="privacy-card"><div className="privacy-card-icon"><ShieldCheck size={18} /></div><h3>Your privacy, your way</h3><p>You’re in control of who can discover your profile and what you share.</p><button className="privacy-toggle-row" aria-pressed={profile.visible} onClick={() => onSave({ ...profile, visible: !profile.visible })}><span>Profile visibility <small className="visibility-state">{profile.visible ? 'Visible' : 'Hidden'}</small></span><span className={`switch ${profile.visible ? 'switch-on' : ''}`}><i /></span></button><div className="privacy-controls"><p>{profile.visible ? 'Your profile is visible to people who match your discovery filters.' : 'Your profile is hidden from discovery. You can still chat with connections.'}</p><span className="privacy-radius">Discovery range: <strong>{profile.radius <= 3 ? 'Same area' : profile.radius <= 6 ? 'Nearby areas' : 'Whole city'}</strong><button className="text-link" onClick={() => setEditing(true)}>Change</button></span></div></section>
           <section className="settings-card"><span className="settings-icon"><Settings2 size={16} /></span><div><strong>Demo settings</strong><small>Try another sign-up or start fresh.</small></div><button className="text-link" onClick={onCreateAccount}>New account</button><button className="reset-demo-button" onClick={onReset}>Reset demo data</button></section>
         </aside>
       </div>}
@@ -469,7 +468,7 @@ function ProfileModal({ profile, data, onClose, onConnect, onMessage, onBlock, o
   return <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}><section className="profile-modal" role="dialog" aria-modal="true" aria-label={`${profile.name}'s profile`}>
     <div className="modal-cover"><img src={profile.avatar} alt="" /><CloseButton onClick={onClose} />{!previewOnly && <div className="profile-modal-menu"><button className="icon-button" aria-label="More profile options" onClick={() => setMenuOpen(!menuOpen)}><MoreHorizontal size={20} /></button>{menuOpen && <div className="dropdown-menu"><button onClick={() => { onReport?.(); setMenuOpen(false) }}>Report profile</button><button className="danger-text" onClick={onBlock}>Block this person</button></div>}</div>}</div>
     <div className="modal-content">{previewOnly && <span className="eyebrow preview-label">PROFILE PREVIEW · HOW OTHERS SEE YOU</span>}<div className="modal-profile-heading"><Avatar profile={profile} size="lg" /><div><h2>{profile.name}{profile.age ? <span>, {profile.age}</span> : null}</h2><p>{profile.profession}{profile.company ? ` at ${profile.company}` : ''}</p></div></div>
-      <div className="modal-location"><MapPin size={15} /> {profile.locality}, {profile.city}{profile.city === data.currentUser.city && profile.distance > 0 ? ` · ${profile.distance} km away` : ''}</div>
+      <div className="modal-location"><MapPin size={15} /> {profile.locality}, {profile.city}{(() => { const band = areaProximityLabel(data.currentUser, profile); return band && band !== 'Same city' ? ` · ${band}` : '' })()}</div>
       <p className="modal-bio">{profile.bio}</p>
       <div className="modal-facts"><div><GraduationCap size={16} /><span><small>COLLEGE</small><strong>{profile.college || 'Not shared'}</strong><small>{profile.school || ''}{profile.graduationYear ? ` · ${profile.graduationYear}` : ''}</small></span></div><div><BriefcaseBusiness size={16} /><span><small>WORK</small><strong>{profile.company || profile.profession || 'Not shared'}</strong><small>{profile.profession}</small></span></div><div><Home size={16} /><span><small>HOMETOWN</small><strong>{profile.hometown || 'Not shared'}</strong></span></div></div>
       <div className="modal-tag-section"><strong><Languages size={15} /> Languages</strong><div className="tag-row">{profile.languages.map((language) => <span className="tag tag-neutral" key={language}>{language}</span>)}</div></div>

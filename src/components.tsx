@@ -1,6 +1,6 @@
 import { ArrowUpRight, BadgeCheck, BriefcaseBusiness, Check, MapPin, MessageCircle, Plus, Send, Sparkles, X } from 'lucide-react'
 import type { AppData, Profile } from './types'
-import { initials, isConnected, matchingScore, pendingRequest, sharedDetails } from './utils'
+import { areaProximityLabel, initials, isConnected, matchingScore, pendingRequest, sharedDetails } from './utils'
 
 export function Avatar({ profile, size = 'md', online = false }: { profile: Profile; size?: 'sm' | 'md' | 'lg' | 'xl'; online?: boolean }) {
   return (
@@ -24,6 +24,7 @@ export function ProfileCard({ profile, data, onOpen, onConnect, onMessage, compa
   const request = pendingRequest(data, profile.id)
   const outgoing = request?.fromId === data.currentUser.id
   const shared = sharedDetails(data.currentUser, profile)
+  const proximity = areaProximityLabel(data.currentUser, profile)
   return (
     <article className={`profile-card ${compact ? 'profile-card-compact' : ''}`}>
       <div className="card-photo" role="button" tabIndex={0} onClick={() => onOpen(profile)} onKeyDown={(event) => event.key === 'Enter' && onOpen(profile)}>
@@ -35,7 +36,7 @@ export function ProfileCard({ profile, data, onOpen, onConnect, onMessage, compa
         <div className="profile-card-heading">
           <div>
             <button className="text-button name-button" onClick={() => onOpen(profile)}>{profile.name}{profile.age ? <span>, {profile.age}</span> : null}</button>
-            <div className="subtle-line"><MapPin size={13} /> {profile.locality}, {profile.city}{profile.city === data.currentUser.city && profile.distance ? ` · ${profile.distance} km` : ''}</div>
+            <div className="subtle-line"><MapPin size={13} /> {profile.locality}, {profile.city}{proximity && proximity !== 'Same city' ? ` · ${proximity}` : ''}</div>
           </div>
         </div>
         <div className="card-work"><BriefcaseBusiness size={14} /><span>{profile.company || profile.profession}</span>{profile.college && <><span className="dot-separator">·</span><span>{profile.college}</span></>}</div>
