@@ -42,10 +42,21 @@ export const emptyFilters: SearchFilters = {
   company: '', hometown: '', language: '', interest: '', sort: 'relevance',
 }
 
+export const canViewerSeeProfile = (viewer: Profile, target: Profile) => {
+  if (!target.visible || target.id === viewer.id) return false
+  if (target.whoCanSee === 'same_college') {
+    return Boolean(viewer.college && target.college && viewer.college === target.college)
+  }
+  if (target.whoCanSee === 'women_only') {
+    return viewer.gender === 'Woman'
+  }
+  return true
+}
+
 export const filterProfiles = (profiles: Profile[], filters: SearchFilters, currentUser: Profile) => {
   const query = filters.query.trim().toLowerCase()
   const results = profiles.filter((profile) => {
-    if (!profile.visible || profile.id === currentUser.id) return false
+    if (!canViewerSeeProfile(currentUser, profile)) return false
     if (query && ![profile.name, profile.college, profile.school, profile.company, profile.locality, profile.city, profile.hometown, ...profile.languages, ...profile.interests].some((field) => field.toLowerCase().includes(query))) return false
     if (filters.city && profile.city !== filters.city) return false
     if (filters.locality && profile.locality !== filters.locality) return false

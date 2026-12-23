@@ -38,7 +38,7 @@ export function ProfileCard({ profile, data, onOpen, onConnect, onMessage, compa
             <div className="subtle-line"><MapPin size={13} /> {profile.locality}, {profile.city}{profile.city === data.currentUser.city && profile.distance ? ` · ${profile.distance} km` : ''}</div>
           </div>
         </div>
-        <div className="card-work"><BriefcaseBusiness size={14} /><span>{profile.company || profile.profession}</span>{profile.college && <><span className="dot-separator">·</span><span>{profile.college}</span></>}</div>
+        <div className="card-work"><BriefcaseBusiness size={14} /><span>{profile.hideCompanyUntilConnected && !connected ? profile.profession : (profile.company || profile.profession)}</span>{profile.college && <><span className="dot-separator">·</span><span>{profile.college}</span></>}</div>
         {!compact && (
           <>
             <div className="tag-row">{profile.languages.slice(0, 3).map((language) => <span className="tag tag-neutral" key={language}>{language}</span>)}</div>

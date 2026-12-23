@@ -21,6 +21,8 @@ export type Profile = {
   joinedAt: string
   distance: number
   visible: boolean
+  whoCanSee?: 'everyone' | 'same_college' | 'women_only'
+  hideCompanyUntilConnected?: boolean
 }
 
 export type ConnectionRequest = {
