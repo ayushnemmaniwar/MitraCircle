@@ -8,6 +8,8 @@ key.properties
 *.p12
 *.cer
 *.mobileprovision
+google-services.json
+GoogleService-Info.plist
 
 # Supabase local CLI state
 supabase/.temp/

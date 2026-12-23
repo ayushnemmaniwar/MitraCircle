@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models.dart';
+import '../services/push_service.dart';
 import '../utils.dart';
 import 'mock_data.dart';
 
@@ -29,6 +30,7 @@ class AppStore extends ChangeNotifier {
         if (data.session != null) {
           refreshFromSupabase();
           _subscribeRealtime();
+          unawaited(PushService.instance.syncTokenForCurrentUser());
         } else {
           _realtimeChannel?.unsubscribe();
           _realtimeChannel = null;
@@ -40,6 +42,7 @@ class AppStore extends ChangeNotifier {
       if (isSignedIn) {
         refreshFromSupabase();
         _subscribeRealtime();
+        unawaited(PushService.instance.syncTokenForCurrentUser());
       }
     }
   }
@@ -189,6 +192,7 @@ class AppStore extends ChangeNotifier {
 
   Future<void> signOut() async {
     if (!supabaseEnabled) return;
+    await PushService.instance.unregisterCurrentToken();
     await _realtimeChannel?.unsubscribe();
     _realtimeChannel = null;
     _needsOnboarding = false;
@@ -516,6 +520,7 @@ class AppStore extends ChangeNotifier {
         await refreshFromSupabase();
         _needsOnboarding = false;
         notifyListeners();
+        unawaited(PushService.instance.syncTokenForCurrentUser());
         return null;
       } on PostgrestException catch (e) {
         return e.message;
