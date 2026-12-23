@@ -10,7 +10,7 @@ if (file("google-services.json").exists()) {
 
 android {
     namespace = "com.example.mitracircle"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
