@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../data/app_store.dart';
+import '../theme.dart';
+import 'auth_screen.dart';
 import 'connections_screen.dart';
 import 'discover_screen.dart';
 import 'messages_screen.dart';
@@ -32,6 +34,32 @@ class _HomeShellState extends State<HomeShell> {
     return AnimatedBuilder(
       animation: widget.store,
       builder: (context, _) {
+        if (!widget.store.isSignedIn) {
+          return AuthScreen(store: widget.store);
+        }
+
+        if (!widget.store.hasLoadedProfile) {
+          return Scaffold(
+            body: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircularProgressIndicator(color: MitraColors.violet),
+                  SizedBox(height: 14),
+                  Text(
+                    'Loading your circle...',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: MitraColors.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
         if (widget.store.needsOnboarding) {
           return OnboardingScreen(
             store: widget.store,
