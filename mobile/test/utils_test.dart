@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mitracircle/data/app_store.dart';
 import 'package:mitracircle/models.dart';
 import 'package:mitracircle/utils.dart';
 
@@ -118,5 +119,72 @@ void main() {
       displayWorkLabel(target, connected: true),
       'Product Designer at Microsoft',
     );
+  });
+
+  test('Profile.toDbJson omits server-managed verification fields and preserves null age', () {
+    final p = Profile(
+      id: 'u-123',
+      name: 'Meera',
+      email: 'meera@company.com',
+      age: null,
+      city: 'Hyderabad',
+      locality: 'Madhapur',
+      languages: ['English', 'Telugu'],
+      interests: ['Reading'],
+      whoCanSee: WhoCanSee.womenOnly,
+      hideCompanyUntilConnected: true,
+      joinedAt: DateTime(2026, 12, 23),
+      verified: true,
+      verifiedBy: 'Work email',
+    );
+
+    final json = p.toDbJson();
+    expect(json.containsKey('verified'), false);
+    expect(json.containsKey('verified_by'), false);
+    expect(json.containsKey('joined_at'), false);
+    expect(json['age'], isNull);
+    expect(json['who_can_see'], 'women_only');
+    expect(json['hide_company_until_connected'], true);
+
+    final restored = Profile.fromJson({
+      ...json,
+      'verified': true,
+      'verified_by': 'Work email',
+      'joined_at': '2026-12-23T00:00:00.000Z',
+    });
+    expect(restored.id, 'u-123');
+    expect(restored.age, isNull);
+    expect(restored.whoCanSee, WhoCanSee.womenOnly);
+    expect(restored.verifiedBy, 'Work email');
+  });
+
+  test('AppStore saveProfile and completeOnboarding work cleanly in demo mode', () async {
+    final store = AppStore(supabaseEnabled: false);
+    expect(store.needsOnboarding, false);
+
+    final updated = Profile(
+      id: store.currentUser.id,
+      name: 'Ayush Updated',
+      email: store.currentUser.email,
+      age: null,
+      bio: 'Updated bio',
+      city: 'Hyderabad',
+      locality: 'Gachibowli',
+      languages: ['English'],
+      interests: ['Technology'],
+      joinedAt: store.currentUser.joinedAt,
+    );
+    final saveErr = await store.saveProfile(updated);
+    expect(saveErr, isNull);
+    expect(store.currentUser.name, 'Ayush Updated');
+    expect(store.currentUser.bio, 'Updated bio');
+    expect(store.currentUser.age, isNull);
+    expect(store.currentUser.locality, 'Gachibowli');
+
+    final onboarded = updated.copyWith(name: 'Fresh User', city: 'Pune');
+    final onboardErr = await store.completeOnboarding(onboarded);
+    expect(onboardErr, isNull);
+    expect(store.currentUser.name, 'Fresh User');
+    expect(store.currentUser.city, 'Pune');
   });
 }

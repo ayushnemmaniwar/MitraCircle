@@ -20,6 +20,7 @@ class AppStore extends ChangeNotifier {
   StreamSubscription<AuthState>? _authSub;
   int _counter = 100;
   bool _syncing = false;
+  bool _needsOnboarding = false;
 
   AppStore({this.supabaseEnabled = false}) {
     if (supabaseEnabled) {
@@ -30,6 +31,7 @@ class AppStore extends ChangeNotifier {
         } else {
           _realtimeChannel?.unsubscribe();
           _realtimeChannel = null;
+          _needsOnboarding = false;
           notifyListeners();
         }
       });
@@ -51,6 +53,8 @@ class AppStore extends ChangeNotifier {
       supabaseEnabled && Supabase.instance.client.auth.currentUser != null;
 
   bool get isSyncing => _syncing;
+
+  bool get needsOnboarding => isSignedIn && _needsOnboarding;
 
   Profile get currentUser => _currentUser;
   List<Profile> get allUsers => List.unmodifiable(_users);
@@ -149,13 +153,17 @@ class AppStore extends ChangeNotifier {
       if (me != null) {
         _currentUser = me;
         _users = fetched;
+        _needsOnboarding = false;
       } else {
-        // First-time signed-in user: keep starter profile id synced with auth.uid
-        final email = client.auth.currentUser!.email ?? '';
+        // First-time signed-in user: trigger onboarding with auth.uid + auth.email
+        final email = (client.auth.currentUser!.email ?? '').toLowerCase();
         final verification = detectVerification(email);
+        final fallbackName = email.contains('@')
+            ? email.split('@').first.replaceAll('.', ' ')
+            : '';
         _currentUser = Profile(
           id: uid,
-          name: email.split('@').first,
+          name: fallbackName,
           email: email,
           city: 'Hyderabad',
           locality: 'Kondapur',
@@ -165,6 +173,7 @@ class AppStore extends ChangeNotifier {
           verifiedBy: verification.verifiedBy,
         );
         _users = [_currentUser, ...fetched];
+        _needsOnboarding = true;
       }
 
       final blockRows = await client.from('blocks').select('blocked_id');
@@ -404,24 +413,67 @@ class AppStore extends ChangeNotifier {
     }
   }
 
-  Future<void> saveProfile(Profile updated) async {
+  Future<String?> saveProfile(Profile updated) async {
+    if (isSignedIn) {
+      final authUser = Supabase.instance.client.auth.currentUser!;
+      final payload = Profile(
+        id: authUser.id,
+        name: updated.name.trim(),
+        email: (authUser.email ?? updated.email).trim().toLowerCase(),
+        age: updated.age,
+        gender: updated.gender,
+        bio: updated.bio.trim(),
+        city: updated.city.trim(),
+        locality: updated.locality.trim(),
+        hometown: updated.hometown.trim(),
+        discoveryRange: updated.discoveryRange,
+        school: updated.school.trim(),
+        college: updated.college.trim(),
+        graduationYear: updated.graduationYear.trim(),
+        company: updated.company.trim(),
+        previousCompany: updated.previousCompany.trim(),
+        profession: updated.profession.trim(),
+        languages: updated.languages,
+        interests: updated.interests,
+        avatar: updated.avatar,
+        joinedAt: updated.joinedAt,
+        internalProximityHint: updated.internalProximityHint,
+        visible: updated.visible,
+        verified: updated.verified,
+        verifiedBy: updated.verifiedBy,
+        whoCanSee: updated.whoCanSee,
+        hideCompanyUntilConnected: updated.hideCompanyUntilConnected,
+      );
+      try {
+        await Supabase.instance.client
+            .from('profiles')
+            .upsert(payload.toDbJson());
+        await refreshFromSupabase();
+        _needsOnboarding = false;
+        notifyListeners();
+        return null;
+      } on PostgrestException catch (e) {
+        return e.message;
+      } catch (e) {
+        return 'Could not save profile: $e';
+      }
+    }
+
     _currentUser = updated;
     _users = _users.map((u) => u.id == updated.id ? updated : u).toList();
     if (!_users.any((u) => u.id == updated.id)) {
       _users = [updated, ..._users];
     }
     notifyListeners();
+    return null;
+  }
 
+  Future<String?> completeOnboarding(Profile profile) async {
     if (isSignedIn) {
-      try {
-        await Supabase.instance.client
-            .from('profiles')
-            .upsert(updated.toDbJson());
-        await refreshFromSupabase();
-      } catch (e) {
-        debugPrint('Supabase saveProfile failed: $e');
-      }
+      return saveProfile(profile);
     }
+    registerUser(profile);
+    return null;
   }
 
   void registerUser(Profile newUser) {
@@ -436,6 +488,7 @@ class AppStore extends ChangeNotifier {
     _requests = seedRequests();
     _conversations = seedConversations();
     _blockedIds.clear();
+    _needsOnboarding = false;
     notifyListeners();
   }
 }

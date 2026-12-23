@@ -3,6 +3,7 @@ import '../data/app_store.dart';
 import 'connections_screen.dart';
 import 'discover_screen.dart';
 import 'messages_screen.dart';
+import 'onboarding_screen.dart';
 import 'profile_screen.dart';
 import 'search_screen.dart';
 
@@ -31,6 +32,13 @@ class _HomeShellState extends State<HomeShell> {
     return AnimatedBuilder(
       animation: widget.store,
       builder: (context, _) {
+        if (widget.store.needsOnboarding) {
+          return OnboardingScreen(
+            store: widget.store,
+            requiredFirstTime: true,
+          );
+        }
+
         final pendingCount = widget.store.incomingRequestCount;
 
         final screens = [
