@@ -1,0 +1,213 @@
+import 'package:flutter/material.dart';
+import '../data/app_store.dart';
+import '../models.dart';
+import '../theme.dart';
+import '../utils.dart';
+import '../widgets/common.dart';
+
+class DiscoverScreen extends StatelessWidget {
+  final AppStore store;
+  final VoidCallback onOpenSearch;
+  final void Function(String participantId) onOpenChat;
+
+  const DiscoverScreen({
+    required this.store,
+    required this.onOpenSearch,
+    required this.onOpenChat,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final me = store.currentUser;
+    final firstName = me.name.split(' ').first;
+    final users = store.visibleUsers;
+    final topMatches = [...users]
+      ..sort((a, b) => matchingScore(me, b).compareTo(matchingScore(me, a)));
+    final sameArea = users
+        .where((u) => areaProximityLabel(me, u) == 'Same area')
+        .toList();
+    final sameCollege = users
+        .where((u) => me.college.isNotEmpty && u.college == me.college)
+        .toList();
+    final sameLang = users
+        .where((u) => u.languages.any(me.languages.contains))
+        .toList();
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('MitraCircle'),
+        actions: [
+          Padding(
+            padding: EdgeInsets.only(right: 14),
+            child: Chip(
+              avatar: Icon(Icons.location_on_outlined,
+                  size: 14, color: MitraColors.violet),
+              label: Text(me.city, style: TextStyle(fontSize: 11.5)),
+            ),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(16, 8, 16, 24),
+        children: [
+          Container(
+            padding: EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              gradient: LinearGradient(
+                colors: [Color(0xFF6355BD), Color(0xFF8B7BDE)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'WELCOME TO ${me.city.toUpperCase()}',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.1,
+                    color: Colors.white70,
+                  ),
+                ),
+                SizedBox(height: 6),
+                Text(
+                  'Hello, $firstName',
+                  style: TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                  ),
+                ),
+                SizedBox(height: 4),
+                Text(
+                  'Verified peers who share your college, hometown, or language.',
+                  style: TextStyle(fontSize: 13, color: Colors.white70),
+                ),
+                SizedBox(height: 14),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: MitraColors.violetDark,
+                  ),
+                  onPressed: onOpenSearch,
+                  icon: Icon(Icons.search, size: 17),
+                  label: Text('Find your people'),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(height: 22),
+          _SectionHeader(
+            title: 'People you might click with',
+            subtitle: 'Matched by shared background & interests.',
+            onSeeAll: onOpenSearch,
+          ),
+          ...topMatches.take(4).map((p) => _cardWrap(context, p)),
+          if (sameArea.isNotEmpty) ...[
+            SizedBox(height: 16),
+            _SectionHeader(
+              title: 'In ${me.locality}',
+              subtitle: 'Same general area — exact distance is never shown.',
+              onSeeAll: onOpenSearch,
+            ),
+            ...sameArea.take(3).map((p) => _cardWrap(context, p)),
+          ],
+          if (sameCollege.isNotEmpty) ...[
+            SizedBox(height: 16),
+            _SectionHeader(
+              title: 'From ${me.college}',
+              subtitle: 'Familiar faces from your campus.',
+              onSeeAll: onOpenSearch,
+            ),
+            ...sameCollege.take(3).map((p) => _cardWrap(context, p)),
+          ],
+          if (sameLang.isNotEmpty) ...[
+            SizedBox(height: 16),
+            _SectionHeader(
+              title: 'A familiar hello',
+              subtitle: 'People who speak a language you share.',
+              onSeeAll: onOpenSearch,
+            ),
+            ...sameLang.take(3).map((p) => _cardWrap(context, p)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _cardWrap(BuildContext context, Profile p) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: 12),
+      child: ProfileCard(
+        profile: p,
+        store: store,
+        onOpen: () => showProfileDetailSheet(
+          context,
+          store: store,
+          profile: p,
+          onMessage: () {
+            store.ensureConversation(p.id);
+            onOpenChat(p.id);
+          },
+        ),
+        onConnect: () {
+          final pending = store.pendingRequestWith(p.id);
+          if (pending != null && pending.toId == store.currentUser.id) {
+            store.updateRequestStatus(pending.id, RequestStatus.accepted);
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Connected with ${p.name}!')),
+            );
+          } else {
+            showIntroRequestSheet(context, store: store, target: p);
+          }
+        },
+        onMessage: () {
+          store.ensureConversation(p.id);
+          onOpenChat(p.id);
+        },
+      ),
+    );
+  }
+}
+
+class _SectionHeader extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final VoidCallback onSeeAll;
+
+  const _SectionHeader({
+    required this.title,
+    required this.subtitle,
+    required this.onSeeAll,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: MitraColors.ink)),
+                Text(subtitle,
+                    style: TextStyle(fontSize: 11.5, color: MitraColors.muted)),
+              ],
+            ),
+          ),
+          TextButton(onPressed: onSeeAll, child: Text('See all')),
+        ],
+      ),
+    );
+  }
+}
