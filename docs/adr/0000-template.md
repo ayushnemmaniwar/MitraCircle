@@ -1,7 +1,18 @@
+---
+adr: NNNN
+title: Short Decision Title
+status: Proposed
+date: YYYY-MM-DD
+tags: [tag-one, tag-two]
+supersedes: null
+superseded_by: null
+---
+
 # NNNN — Short Decision Title
 
 - **Status:** Proposed | Accepted | Superseded by NNNN
 - **Date:** YYYY-MM-DD
+- **Tags:** `tag-one`, `tag-two`
 - **Deciders:** Ayush Nemmaniwar, Contributors
 
 ## Context

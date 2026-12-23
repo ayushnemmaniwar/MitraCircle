@@ -1,8 +1,36 @@
+---
+adr: "0001"
+title: Initial MitraCircle Prototype Baseline
+status: Accepted
+date: 2026-12-23
+baseline_commit: 5cda0f0
+tags:
+  - baseline
+  - product-scope
+  - frontend
+  - prototype
+  - storage
+  - onboarding
+  - profile
+  - discovery
+  - filters
+  - connections
+  - chat
+  - privacy
+  - safety
+  - data-minimization
+  - location
+  - hyderabad
+supersedes: null
+superseded_by: null
+---
+
 # 0001 — Initial MitraCircle Prototype Baseline
 
 - **Status:** Accepted
 - **Date:** 2026-12-23
 - **Baseline Commit:** `5cda0f0` (`Build MitraCircle product prototype`, prior to follow-up safety/UX PRs)
+- **Tags:** `baseline`, `product-scope`, `frontend`, `prototype`, `storage`, `onboarding`, `profile`, `discovery`, `filters`, `connections`, `chat`, `privacy`, `safety`, `data-minimization`, `location`, `hyderabad`
 - **Deciders:** Ayush Nemmaniwar, Contributors
 
 ## Context
