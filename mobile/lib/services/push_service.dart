@@ -28,6 +28,8 @@ class PushService {
       FlutterLocalNotificationsPlugin();
   bool _initialized = false;
   bool _firebaseReady = false;
+  bool _syncingToken = false;
+  Future<void>? _initFuture;
   String? _currentToken;
   StreamSubscription<String>? _tokenSub;
   StreamSubscription<RemoteMessage>? _msgSub;
@@ -44,16 +46,25 @@ class PushService {
 
   Future<void> init({
     void Function(Map<String, dynamic> data)? onNotificationTap,
-  }) async {
-    _onTap = onNotificationTap;
-    if (_initialized || !_isSupportedMobile) return;
+  }) {
+    if (onNotificationTap != null) {
+      _onTap = onNotificationTap;
+    }
+    if (!_isSupportedMobile) return Future.value();
+    _initFuture ??= _doInit();
+    return _initFuture!;
+  }
+
+  Future<void> _doInit() async {
+    if (_initialized) return;
     _initialized = true;
 
     try {
       await Firebase.initializeApp();
       _firebaseReady = true;
+      debugPrint('PushService: Firebase initialized');
     } catch (e) {
-      debugPrint('Firebase init skipped/failed: $e');
+      debugPrint('PushService: Firebase init skipped/failed: $e');
       return;
     }
 
@@ -126,19 +137,33 @@ class PushService {
   }
 
   Future<void> syncTokenForCurrentUser() async {
-    if (!_firebaseReady || !_isSupportedMobile) return;
-    final user = Supabase.instance.client.auth.currentUser;
-    if (user == null) return;
-
+    if (!_isSupportedMobile || _syncingToken) return;
+    _syncingToken = true;
     try {
-      await FirebaseMessaging.instance.requestPermission(
+      await init();
+      if (!_firebaseReady) return;
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) return;
+
+      if (defaultTargetPlatform == TargetPlatform.android) {
+        final androidPlugin =
+            _local.resolvePlatformSpecificImplementation<
+                AndroidFlutterLocalNotificationsPlugin>();
+        await androidPlugin?.requestNotificationsPermission();
+      }
+      final settings = await FirebaseMessaging.instance.requestPermission(
         alert: true,
         badge: true,
         sound: true,
       );
+      debugPrint(
+        'PushService: permission=${settings.authorizationStatus.name}',
+      );
       final token = await FirebaseMessaging.instance.getToken();
       if (token != null && token.isNotEmpty) {
         await _saveToken(user.id, token);
+      } else {
+        debugPrint('PushService: FCM token was null/empty');
       }
 
       await _tokenSub?.cancel();
@@ -150,6 +175,8 @@ class PushService {
       });
     } catch (e) {
       debugPrint('Push token sync failed: $e');
+    } finally {
+      _syncingToken = false;
     }
   }
 
@@ -165,6 +192,7 @@ class PushService {
         },
         onConflict: 'token',
       );
+      debugPrint('PushService: device token saved for $userId');
     } catch (e) {
       debugPrint('Saving device token failed: $e');
     }
