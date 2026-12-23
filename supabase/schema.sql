@@ -392,3 +392,168 @@ create policy "avatars_owner_delete"
 -- Enable Realtime on messages & connection_requests
 alter publication supabase_realtime add table public.messages;
 alter publication supabase_realtime add table public.connection_requests;
+
+-- 6. DEVICE TOKENS (push notifications; multi-device, owner-only RLS)
+create table public.device_tokens (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  token text not null unique,
+  platform text not null check (platform in ('android', 'ios', 'web')),
+  updated_at timestamptz not null default now()
+);
+
+create index idx_device_tokens_user_id on public.device_tokens (user_id);
+
+alter table public.device_tokens enable row level security;
+revoke all on public.device_tokens from anon;
+grant select, insert, update, delete on public.device_tokens to authenticated;
+
+create policy "device_tokens_select_own"
+  on public.device_tokens for select
+  to authenticated
+  using (user_id = (select auth.uid()));
+
+create policy "device_tokens_insert_own"
+  on public.device_tokens for insert
+  to authenticated
+  with check (user_id = (select auth.uid()));
+
+create policy "device_tokens_update_own"
+  on public.device_tokens for update
+  to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+create policy "device_tokens_delete_own"
+  on public.device_tokens for delete
+  to authenticated
+  using (user_id = (select auth.uid()));
+
+-- 7. NOTIFICATIONS (populated exclusively by app_private triggers)
+create table public.notifications (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  type text not null check (type in ('connection_request', 'request_accepted', 'new_message')),
+  actor_id uuid references public.profiles (id) on delete set null,
+  title text not null,
+  body text not null,
+  data jsonb not null default '{}'::jsonb,
+  read_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create index idx_notifications_user_created on public.notifications (user_id, created_at desc);
+create index idx_notifications_actor_id on public.notifications (actor_id);
+
+alter table public.notifications enable row level security;
+revoke all on public.notifications from anon;
+grant select, update on public.notifications to authenticated;
+
+create policy "notifications_select_own"
+  on public.notifications for select
+  to authenticated
+  using (user_id = (select auth.uid()));
+
+create policy "notifications_update_own"
+  on public.notifications for update
+  to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+create or replace function app_private.enqueue_message_notification()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare
+  sender_name text;
+begin
+  if app_private.is_blocked_between(new.sender_id, new.recipient_id) then
+    return new;
+  end if;
+
+  select coalesce(nullif(trim(name), ''), 'Someone')
+    into sender_name
+    from public.profiles
+   where id = new.sender_id;
+
+  insert into public.notifications (user_id, type, actor_id, title, body, data)
+  values (
+    new.recipient_id,
+    'new_message',
+    new.sender_id,
+    coalesce(sender_name, 'New message'),
+    left(new.body, 140),
+    jsonb_build_object(
+      'route', 'chat',
+      'participant_id', new.sender_id::text,
+      'message_id', new.id::text
+    )
+  );
+  return new;
+end;
+$$;
+
+create trigger trg_enqueue_message_notification
+  after insert on public.messages
+  for each row execute function app_private.enqueue_message_notification();
+
+create or replace function app_private.enqueue_request_notification()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare
+  actor_name text;
+begin
+  if tg_op = 'INSERT' and new.status = 'pending' then
+    if app_private.is_blocked_between(new.from_id, new.to_id) then
+      return new;
+    end if;
+
+    select coalesce(nullif(trim(name), ''), 'Someone')
+      into actor_name
+      from public.profiles
+     where id = new.from_id;
+
+    insert into public.notifications (user_id, type, actor_id, title, body, data)
+    values (
+      new.to_id,
+      'connection_request',
+      new.from_id,
+      'New connection request',
+      coalesce(actor_name, 'Someone') || ' wants to connect',
+      jsonb_build_object(
+        'route', 'circles',
+        'request_id', new.id::text,
+        'from_id', new.from_id::text
+      )
+    );
+  elsif tg_op = 'UPDATE' and old.status = 'pending' and new.status = 'accepted' then
+    if app_private.is_blocked_between(new.from_id, new.to_id) then
+      return new;
+    end if;
+
+    select coalesce(nullif(trim(name), ''), 'Someone')
+      into actor_name
+      from public.profiles
+     where id = new.to_id;
+
+    insert into public.notifications (user_id, type, actor_id, title, body, data)
+    values (
+      new.from_id,
+      'request_accepted',
+      new.to_id,
+      'Connection accepted',
+      coalesce(actor_name, 'Someone') || ' accepted your request. Say hi!',
+      jsonb_build_object(
+        'route', 'chat',
+        'participant_id', new.to_id::text,
+        'request_id', new.id::text
+      )
+    );
+  end if;
+  return new;
+end;
+$$;
+
+create trigger trg_enqueue_request_notification
+  after insert or update on public.connection_requests
+  for each row execute function app_private.enqueue_request_notification();
+
+revoke all on function app_private.enqueue_message_notification() from public, anon, authenticated;
+revoke all on function app_private.enqueue_request_notification() from public, anon, authenticated;

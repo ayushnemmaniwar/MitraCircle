@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../data/app_store.dart';
+import '../services/push_service.dart';
 import '../theme.dart';
 import 'auth_screen.dart';
 import 'connections_screen.dart';
@@ -21,6 +22,23 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
   String? _openChatUserId;
+
+  @override
+  void initState() {
+    super.initState();
+    PushService.instance.init(onNotificationTap: _handleNotificationTap);
+  }
+
+  void _handleNotificationTap(Map<String, dynamic> data) {
+    final route = data['route']?.toString();
+    final participantId = data['participant_id']?.toString();
+    if (!mounted) return;
+    if (route == 'chat' && participantId != null && participantId.isNotEmpty) {
+      _openChat(participantId);
+    } else if (route == 'circles') {
+      setState(() => _index = 2);
+    }
+  }
 
   void _openChat(String participantId) {
     setState(() {
