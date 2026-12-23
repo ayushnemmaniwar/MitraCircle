@@ -1,6 +1,27 @@
-node_modules/
-dist/
+# Environment & secrets
 .env
 .env.*
-*.tsbuildinfo
+*.keystore
+*.jks
+key.properties
+*.p8
+*.p12
+*.cer
+*.mobileprovision
+
+# Supabase local CLI state
+supabase/.temp/
+supabase/.branches/
+
+# OS & editor files
 .DS_Store
+Thumbs.db
+*.swp
+*.log
+.idea/
+*.iml
+
+# Legacy Node/build safety net (in case stray local artifacts exist)
+node_modules/
+dist/
+*.tsbuildinfo
