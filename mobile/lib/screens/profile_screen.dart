@@ -4,6 +4,7 @@ import '../models.dart';
 import '../theme.dart';
 import '../utils.dart';
 import '../widgets/common.dart';
+import 'edit_profile_screen.dart';
 import 'onboarding_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -11,45 +12,101 @@ class ProfileScreen extends StatelessWidget {
 
   const ProfileScreen({required this.store});
 
+  Future<void> _updatePrivacy(BuildContext context, Profile updated) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final err = await store.saveProfile(updated);
+    if (err != null) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(err)),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = store.currentUser;
     final completion = profileCompletion(p);
 
     return Scaffold(
-      appBar: AppBar(title: Text('My profile')),
+      appBar: AppBar(
+        title: Text('My profile'),
+        actions: [
+          if (store.isSyncing)
+            Padding(
+              padding: EdgeInsets.only(right: 16),
+              child: Center(
+                child: SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            )
+          else
+            IconButton(
+              tooltip: 'Edit profile',
+              icon: Icon(Icons.edit_outlined),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => EditProfileScreen(store: store),
+                ),
+              ),
+            ),
+        ],
+      ),
       body: ListView(
         padding: EdgeInsets.fromLTRB(16, 8, 16, 28),
         children: [
           Card(
             child: Padding(
               padding: EdgeInsets.all(16),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  MitraAvatar(profile: p, size: 64),
-                  SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          p.age != null ? '${p.name}, ${p.age}' : p.name,
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: MitraColors.ink,
-                          ),
+                  Row(
+                    children: [
+                      MitraAvatar(profile: p, size: 64),
+                      SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              p.age != null ? '${p.name}, ${p.age}' : p.name,
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                color: MitraColors.ink,
+                              ),
+                            ),
+                            SizedBox(height: 4),
+                            VerifiedBadge(profile: p, showDetail: true),
+                            SizedBox(height: 4),
+                            Text(
+                              [
+                                if (p.locality.isNotEmpty) p.locality,
+                                p.city,
+                              ].join(', ') +
+                                  (p.hometown.isNotEmpty
+                                      ? ' · From ${p.hometown}'
+                                      : ''),
+                              style: TextStyle(
+                                  fontSize: 12, color: MitraColors.muted),
+                            ),
+                          ],
                         ),
-                        SizedBox(height: 4),
-                        VerifiedBadge(profile: p, showDetail: true),
-                        SizedBox(height: 4),
-                        Text(
-                          '${p.locality}, ${p.city} · From ${p.hometown}',
-                          style:
-                              TextStyle(fontSize: 12, color: MitraColors.muted),
-                        ),
-                      ],
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => EditProfileScreen(store: store),
+                      ),
                     ),
+                    icon: Icon(Icons.edit_outlined, size: 17),
+                    label: Text('Edit profile'),
                   ),
                 ],
               ),
@@ -109,14 +166,15 @@ class ProfileScreen extends StatelessWidget {
                         style: TextStyle(fontSize: 13)),
                     value: p.visible,
                     onChanged: (v) =>
-                        store.saveProfile(p.copyWith(visible: v)),
+                        _updatePrivacy(context, p.copyWith(visible: v)),
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text('Hide company until connected',
                         style: TextStyle(fontSize: 13)),
                     value: p.hideCompanyUntilConnected,
-                    onChanged: (v) => store.saveProfile(
+                    onChanged: (v) => _updatePrivacy(
+                      context,
                       p.copyWith(hideCompanyUntilConnected: v),
                     ),
                   ),
@@ -131,7 +189,9 @@ class ProfileScreen extends StatelessWidget {
                             DropdownMenuItem(value: w, child: Text(w.label)))
                         .toList(),
                     onChanged: (w) {
-                      if (w != null) store.saveProfile(p.copyWith(whoCanSee: w));
+                      if (w != null) {
+                        _updatePrivacy(context, p.copyWith(whoCanSee: w));
+                      }
                     },
                   ),
                   SizedBox(height: 12),
@@ -145,7 +205,10 @@ class ProfileScreen extends StatelessWidget {
                         .toList(),
                     onChanged: (r) {
                       if (r != null) {
-                        store.saveProfile(p.copyWith(discoveryRange: r));
+                        _updatePrivacy(
+                          context,
+                          p.copyWith(discoveryRange: r),
+                        );
                       }
                     },
                   ),
@@ -160,31 +223,37 @@ class ProfileScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Demo controls',
-                      style: TextStyle(
-                          fontSize: 13.5, fontWeight: FontWeight.w800)),
-                  SizedBox(height: 10),
-                  FilledButton.icon(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => OnboardingScreen(store: store),
-                      ),
+                  Text(
+                    store.isSignedIn ? 'Account' : 'Demo controls',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
                     ),
-                    icon: Icon(Icons.person_add_outlined, size: 17),
-                    label: Text('Try 2-step sign-up flow'),
                   ),
-                  SizedBox(height: 8),
-                  OutlinedButton.icon(
-                    onPressed: () {
-                      store.resetDemo();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Demo data reset')),
-                      );
-                    },
-                    icon: Icon(Icons.refresh, size: 17),
-                    label: Text('Reset demo data'),
-                  ),
-                  SizedBox(height: 8),
+                  SizedBox(height: 10),
+                  if (!store.isSignedIn) ...[
+                    FilledButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => OnboardingScreen(store: store),
+                        ),
+                      ),
+                      icon: Icon(Icons.person_add_outlined, size: 17),
+                      label: Text('Try 2-step sign-up flow'),
+                    ),
+                    SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        store.resetDemo();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Demo data reset')),
+                        );
+                      },
+                      icon: Icon(Icons.refresh, size: 17),
+                      label: Text('Reset demo data'),
+                    ),
+                    SizedBox(height: 8),
+                  ],
                   if (store.supabaseEnabled) ...[
                     if (store.isSignedIn)
                       OutlinedButton.icon(
@@ -297,7 +366,13 @@ class ProfileScreen extends StatelessWidget {
                             await store.verifyEmailOtp(emailCtrl.text, codeCtrl.text);
                             nav.pop();
                             messenger.showSnackBar(
-                              SnackBar(content: Text('Signed in to Supabase!')),
+                              SnackBar(
+                                content: Text(
+                                  store.needsOnboarding
+                                      ? 'Signed in! Complete your profile to get started.'
+                                      : 'Signed in to Supabase!',
+                                ),
+                              ),
                             );
                           }
                         } catch (e) {

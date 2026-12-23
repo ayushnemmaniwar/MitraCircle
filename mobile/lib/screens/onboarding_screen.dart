@@ -7,8 +7,12 @@ import '../utils.dart';
 
 class OnboardingScreen extends StatefulWidget {
   final AppStore store;
+  final bool requiredFirstTime;
 
-  const OnboardingScreen({required this.store});
+  const OnboardingScreen({
+    required this.store,
+    this.requiredFirstTime = false,
+  });
 
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();
@@ -16,18 +20,56 @@ class OnboardingScreen extends StatefulWidget {
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
   int _step = 1;
-  final _nameCtrl = TextEditingController();
-  final _emailCtrl = TextEditingController();
-  final _cityCtrl = TextEditingController(text: 'Hyderabad');
-  final _collegeCtrl = TextEditingController();
-  final _companyCtrl = TextEditingController();
-  final _hometownCtrl = TextEditingController();
-  String _locality = 'Kondapur';
-  String _gender = 'Prefer not to say';
-  WhoCanSee _whoCanSee = WhoCanSee.everyone;
-  final Set<String> _languages = {'English'};
-  final Set<String> _interests = {};
+  bool _saving = false;
+  late final TextEditingController _nameCtrl;
+  late final TextEditingController _emailCtrl;
+  late final TextEditingController _cityCtrl;
+  late final TextEditingController _collegeCtrl;
+  late final TextEditingController _companyCtrl;
+  late final TextEditingController _hometownCtrl;
+  late String _locality;
+  late String _gender;
+  late WhoCanSee _whoCanSee;
+  late final Set<String> _languages;
+  late final Set<String> _interests;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final me = widget.store.currentUser;
+    final prefillFromAuth = widget.requiredFirstTime || widget.store.isSignedIn;
+    _nameCtrl = TextEditingController(
+      text: prefillFromAuth ? me.name : '',
+    );
+    _emailCtrl = TextEditingController(
+      text: prefillFromAuth ? me.email : '',
+    );
+    _cityCtrl = TextEditingController(
+      text: prefillFromAuth && me.city.isNotEmpty ? me.city : 'Hyderabad',
+    );
+    _collegeCtrl = TextEditingController(
+      text: prefillFromAuth ? me.college : '',
+    );
+    _companyCtrl = TextEditingController(
+      text: prefillFromAuth ? me.company : '',
+    );
+    _hometownCtrl = TextEditingController(
+      text: prefillFromAuth ? me.hometown : '',
+    );
+    _locality = prefillFromAuth && localityOptions.contains(me.locality)
+        ? me.locality
+        : localityOptions.first;
+    const validGenders = ['Prefer not to say', 'Woman', 'Man', 'Non-binary'];
+    _gender = prefillFromAuth && validGenders.contains(me.gender)
+        ? me.gender
+        : 'Prefer not to say';
+    _whoCanSee = prefillFromAuth ? me.whoCanSee : WhoCanSee.everyone;
+    _languages = prefillFromAuth && me.languages.isNotEmpty
+        ? Set<String>.from(me.languages)
+        : {'English'};
+    _interests = prefillFromAuth ? Set<String>.from(me.interests) : {};
+  }
 
   @override
   void dispose() {
@@ -40,12 +82,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     super.dispose();
   }
 
-  void _next() {
+  Future<void> _next() async {
+    if (_saving) return;
+    final name = _nameCtrl.text.trim();
+    final email = _emailCtrl.text.trim();
+    final city = _cityCtrl.text.trim();
+
     if (_step == 1) {
-      if (_nameCtrl.text.trim().isEmpty ||
-          !_emailCtrl.text.contains('@') ||
-          _cityCtrl.text.trim().isEmpty) {
-        setState(() => _error = 'Enter your name, a valid email, and city.');
+      if (name.length < 2 || !email.contains('@') || city.isEmpty) {
+        setState(
+          () => _error =
+              'Enter your name (min 2 letters), a valid email, and city.',
+        );
         return;
       }
       setState(() {
@@ -55,32 +103,67 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       return;
     }
 
-    final verification = detectVerification(_emailCtrl.text);
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+
+    final nav = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final existing = widget.store.currentUser;
+    final verification = detectVerification(email);
     final profile = Profile(
-      id: 'user-${DateTime.now().millisecondsSinceEpoch}',
-      name: _nameCtrl.text.trim(),
-      email: _emailCtrl.text.trim(),
+      id: widget.store.isSignedIn
+          ? existing.id
+          : 'user-${DateTime.now().millisecondsSinceEpoch}',
+      name: name,
+      email: email.toLowerCase(),
+      age: widget.store.isSignedIn ? existing.age : null,
       gender: _gender,
-      city: _cityCtrl.text.trim(),
+      bio: widget.store.isSignedIn ? existing.bio : '',
+      city: city,
       locality: _locality,
       hometown: _hometownCtrl.text.trim(),
+      school: widget.store.isSignedIn ? existing.school : '',
       college: _collegeCtrl.text.trim(),
+      graduationYear: widget.store.isSignedIn ? existing.graduationYear : '',
       company: _companyCtrl.text.trim(),
+      previousCompany: widget.store.isSignedIn ? existing.previousCompany : '',
+      profession: widget.store.isSignedIn ? existing.profession : '',
       languages: _languages.toList(),
       interests: _interests.toList(),
-      joinedAt: DateTime.now(),
+      avatar: widget.store.isSignedIn ? existing.avatar : '',
+      joinedAt: widget.store.isSignedIn ? existing.joinedAt : DateTime.now(),
+      visible: widget.store.isSignedIn ? existing.visible : true,
       verified: verification.verified,
       verifiedBy: verification.verifiedBy,
       whoCanSee: _whoCanSee,
+      hideCompanyUntilConnected:
+          widget.store.isSignedIn ? existing.hideCompanyUntilConnected : false,
+      discoveryRange:
+          widget.store.isSignedIn ? existing.discoveryRange : 'Nearby',
     );
-    widget.store.registerUser(profile);
-    Navigator.of(context).pop();
-    ScaffoldMessenger.of(context).showSnackBar(
+
+    final err = await widget.store.completeOnboarding(profile);
+    if (!mounted) return;
+    if (err != null) {
+      setState(() {
+        _saving = false;
+        _error = err;
+      });
+      return;
+    }
+
+    final saved = widget.store.currentUser;
+    if (!widget.requiredFirstTime && nav.canPop()) {
+      nav.pop();
+    }
+    messenger.showSnackBar(
       SnackBar(
         content: Text(
-          verification.verified
-              ? 'Welcome! Verified via ${verification.verifiedBy}.'
-              : 'Welcome, ${profile.name.split(' ').first}!',
+          saved.verified && saved.verifiedBy.isNotEmpty
+              ? 'Welcome! Verified via ${saved.verifiedBy}.'
+              : 'Welcome, ${saved.name.split(' ').first}!',
         ),
       ),
     );
@@ -89,9 +172,28 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     final hint = detectVerification(_emailCtrl.text);
+    final emailLocked = widget.store.isSignedIn;
 
     return Scaffold(
-      appBar: AppBar(title: Text('Step $_step of 2')),
+      appBar: AppBar(
+        automaticallyImplyLeading: !widget.requiredFirstTime,
+        title: Text(
+          widget.requiredFirstTime
+              ? 'Finish setup · Step $_step of 2'
+              : 'Step $_step of 2',
+        ),
+        actions: [
+          if (widget.requiredFirstTime)
+            TextButton(
+              onPressed: _saving
+                  ? null
+                  : () async {
+                      await widget.store.signOut();
+                    },
+              child: Text('Sign out'),
+            ),
+        ],
+      ),
       body: ListView(
         padding: EdgeInsets.all(20),
         children: [
@@ -118,16 +220,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           if (_step == 1) ...[
             TextField(
               controller: _nameCtrl,
+              textCapitalization: TextCapitalization.words,
               decoration: InputDecoration(labelText: 'Full name'),
             ),
             SizedBox(height: 12),
             TextField(
               controller: _emailCtrl,
+              readOnly: emailLocked,
               keyboardType: TextInputType.emailAddress,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                labelText: 'Email (use college/work email for a ✓ badge)',
+                labelText: emailLocked
+                    ? 'Verified login email'
+                    : 'Email (use college/work email for a ✓ badge)',
                 hintText: 'you@company.com or you@college.edu',
+                suffixIcon: emailLocked
+                    ? Icon(Icons.lock_outline, size: 18, color: MitraColors.muted)
+                    : null,
               ),
             ),
             if (_emailCtrl.text.contains('@')) ...[
@@ -135,7 +244,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               Text(
                 hint.verified
                     ? '✓ Eligible for ${hint.verifiedBy} verification badge'
-                    : 'Personal email — you can verify college/work email later.',
+                    : 'Personal email — unverified badge unless using college/work email.',
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w600,
@@ -146,6 +255,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             SizedBox(height: 12),
             TextField(
               controller: _cityCtrl,
+              textCapitalization: TextCapitalization.words,
               decoration: InputDecoration(labelText: 'Current city'),
             ),
             SizedBox(height: 12),
@@ -252,15 +362,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             children: [
               if (_step == 2) ...[
                 OutlinedButton(
-                  onPressed: () => setState(() => _step = 1),
+                  onPressed: _saving ? null : () => setState(() => _step = 1),
                   child: Text('Back'),
                 ),
                 SizedBox(width: 10),
               ],
               Expanded(
                 child: FilledButton(
-                  onPressed: _next,
-                  child: Text(_step == 1 ? 'Continue' : 'Find my circle'),
+                  onPressed: _saving ? null : _next,
+                  child: Text(
+                    _saving
+                        ? 'Saving...'
+                        : _step == 1
+                            ? 'Continue'
+                            : 'Find my circle',
+                  ),
                 ),
               ),
             ],
