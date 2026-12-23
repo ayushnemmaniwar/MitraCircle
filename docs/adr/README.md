@@ -9,6 +9,7 @@ This folder tracks important product, privacy, and technical decisions made for 
 | [0001](0001-initial-mitracircle-baseline.md) | Initial MitraCircle Prototype Baseline | Accepted | 2026-12-23 | `baseline`, `product-scope`, `frontend`, `prototype`, `onboarding`, `discovery`, `chat`, `privacy`, `safety`, `hyderabad` |
 | [0002](0002-chat-starters-safety-and-search-fallback.md) | Chat Starter Prompts, In-Chat Safety Menu, and Empty-Search Fallback | Accepted | 2026-12-23 | `chat`, `discovery`, `filters`, `safety`, `blocking`, `moderation`, `ui`, `prototype` |
 | [0004](0004-college-and-work-email-verification-badges.md) | College and Work Email Verification Badges | Accepted | 2026-12-23 | `verification`, `auth`, `onboarding`, `profile`, `discovery`, `filters`, `safety`, `privacy`, `women-safety` |
+| [0007](0007-choose-flutter-and-supabase-for-mobile.md) | Choose Flutter and Supabase for the Production Mobile App | Accepted | 2026-12-23 | `mobile`, `frontend`, `backend`, `storage`, `auth`, `api`, `filters`, `chat`, `verification`, `privacy` |
 | [0008](0008-supabase-schema-and-rls-security-design.md) | Supabase Postgres Schema, RLS Security, Triggers, and Storage Design | Accepted | 2026-12-23 | `backend`, `storage`, `auth`, `privacy`, `safety`, `verification`, `anti-spam`, `blocking`, `data-minimization`, `performance` |
 
 ## Standard Tags
@@ -18,7 +19,7 @@ Reuse these lowercase kebab-case tags in each ADR's YAML frontmatter so humans a
 - **Scope & Strategy:** `baseline`, `product-scope`, `prototype`, `events`, `monetization`, `b2b`, `hyderabad`
 - **User Flows:** `onboarding`, `profile`, `discovery`, `filters`, `connections`, `chat`, `notifications`
 - **Trust, Privacy & Safety:** `privacy`, `safety`, `verification`, `location`, `anti-spam`, `moderation`, `blocking`, `women-safety`, `data-minimization`
-- **Tech & Architecture:** `frontend`, `backend`, `storage`, `auth`, `api`, `performance`, `ui`
+- **Tech & Architecture:** `frontend`, `mobile`, `backend`, `storage`, `auth`, `api`, `performance`, `ui`
 
 Quick search tip:
 
