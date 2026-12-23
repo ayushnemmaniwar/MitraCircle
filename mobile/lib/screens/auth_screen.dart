@@ -633,17 +633,27 @@ class _BrandHeader extends StatelessWidget {
     return Column(
       children: [
         Container(
-          width: 60,
-          height: 60,
+          width: 74,
+          height: 74,
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Color(0xFF6355BD), Color(0xFF8B7BDE)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color: Color(0xFF1B1736).withValues(alpha: 0.22),
+                blurRadius: 16,
+                offset: Offset(0, 6),
+              ),
+            ],
           ),
-          child: Icon(Icons.groups_rounded, color: Colors.white, size: 32),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: Image.asset(
+              'assets/icon/mitracircle_icon.png',
+              width: 74,
+              height: 74,
+              fit: BoxFit.cover,
+            ),
+          ),
         ),
         SizedBox(height: 14),
         Text(
