@@ -407,6 +407,7 @@ create index idx_device_tokens_user_id on public.device_tokens (user_id);
 alter table public.device_tokens enable row level security;
 revoke all on public.device_tokens from anon;
 grant select, insert, update, delete on public.device_tokens to authenticated;
+grant select, delete on public.device_tokens to service_role;
 
 create policy "device_tokens_select_own"
   on public.device_tokens for select
