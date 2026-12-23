@@ -21,6 +21,8 @@ export type Profile = {
   joinedAt: string
   distance: number
   visible: boolean
+  verified?: boolean
+  verifiedBy?: 'College email' | 'Work email' | ''
 }
 
 export type ConnectionRequest = {

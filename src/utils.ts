@@ -88,4 +88,15 @@ export const timeLabel = (value: string) => {
     : date.toLocaleDateString([], { month: 'short', day: 'numeric' })
 }
 
+const personalDomains = new Set(['gmail.com', 'yahoo.com', 'outlook.com', 'hotmail.com', 'icloud.com', 'example.com', 'proton.me'])
+
+export const detectVerification = (email: string): { verified: boolean; verifiedBy: 'College email' | 'Work email' | '' } => {
+  const domain = email.trim().toLowerCase().split('@')[1] || ''
+  if (!domain || personalDomains.has(domain)) return { verified: false, verifiedBy: '' }
+  if (domain.endsWith('.edu') || domain.endsWith('.ac.in') || domain.includes('alumni')) {
+    return { verified: true, verifiedBy: 'College email' }
+  }
+  return { verified: true, verifiedBy: 'Work email' }
+}
+
 export const initials = (name: string) => name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()

@@ -40,6 +40,8 @@ export const demoUser: Profile = {
   joinedAt: '2025-09-01',
   distance: 0,
   visible: true,
+  verified: true,
+  verifiedBy: 'Work email',
 }
 
 type SeedProfile = Omit<Profile, 'email' | 'avatar' | 'id'> & { name: string }
@@ -77,6 +79,8 @@ export const mockProfiles: Profile[] = seeds.map((profile, index) => ({
   id: `person-${index + 1}`,
   email: `person${index + 1}@mitracircle.example`,
   avatar: image(index),
+  verified: index % 5 !== 4,
+  verifiedBy: index % 5 === 4 ? '' : (index % 2 === 0 ? 'College email' : 'Work email'),
 }))
 
 const day = 24 * 60 * 60 * 1000
