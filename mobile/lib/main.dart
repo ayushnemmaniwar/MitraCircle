@@ -16,7 +16,7 @@ Future<void> main() async {
   if (hasSupabase) {
     await Supabase.initialize(
       url: _supabaseUrl,
-      anonKey: _supabaseAnonKey,
+      publishableKey: _supabaseAnonKey,
     );
   }
 
