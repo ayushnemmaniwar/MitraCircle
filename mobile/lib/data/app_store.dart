@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models.dart';
@@ -6,7 +7,8 @@ import 'mock_data.dart';
 
 /// Unified state store for MitraCircle.
 /// Runs immediately in local demo mode when SUPABASE_URL / SUPABASE_ANON_KEY
-/// are not supplied; wires cleanly to Supabase Postgres/RLS when configured.
+/// are not supplied; wires live to Supabase Auth + Postgres + RLS + Realtime
+/// when configured and signed in.
 class AppStore extends ChangeNotifier {
   final bool supabaseEnabled;
   Profile _currentUser = seedCurrentUser;
@@ -14,9 +16,41 @@ class AppStore extends ChangeNotifier {
   List<ConnectionRequest> _requests = seedRequests();
   List<Conversation> _conversations = seedConversations();
   final Set<String> _blockedIds = {};
+  RealtimeChannel? _realtimeChannel;
+  StreamSubscription<AuthState>? _authSub;
   int _counter = 100;
+  bool _syncing = false;
 
-  AppStore({this.supabaseEnabled = false});
+  AppStore({this.supabaseEnabled = false}) {
+    if (supabaseEnabled) {
+      _authSub = Supabase.instance.client.auth.onAuthStateChange.listen((data) {
+        if (data.session != null) {
+          refreshFromSupabase();
+          _subscribeRealtime();
+        } else {
+          _realtimeChannel?.unsubscribe();
+          _realtimeChannel = null;
+          notifyListeners();
+        }
+      });
+      if (isSignedIn) {
+        refreshFromSupabase();
+        _subscribeRealtime();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _authSub?.cancel();
+    _realtimeChannel?.unsubscribe();
+    super.dispose();
+  }
+
+  bool get isSignedIn =>
+      supabaseEnabled && Supabase.instance.client.auth.currentUser != null;
+
+  bool get isSyncing => _syncing;
 
   Profile get currentUser => _currentUser;
   List<Profile> get allUsers => List.unmodifiable(_users);
@@ -28,7 +62,8 @@ class AppStore extends ChangeNotifier {
       .toList();
 
   int get sentToday => requestsSentToday(_requests, _currentUser.id);
-  int get requestsLeftToday => (dailyRequestLimit - sentToday).clamp(0, dailyRequestLimit);
+  int get requestsLeftToday =>
+      (dailyRequestLimit - sentToday).clamp(0, dailyRequestLimit);
 
   int get incomingRequestCount => _requests
       .where((r) =>
@@ -71,12 +106,180 @@ class AppStore extends ChangeNotifier {
 
   String _nextId(String prefix) => '$prefix-${++_counter}';
 
+  Future<void> sendEmailOtp(String email) async {
+    if (!supabaseEnabled) return;
+    await Supabase.instance.client.auth.signInWithOtp(
+      email: email.trim().toLowerCase(),
+      shouldCreateUser: true,
+    );
+  }
+
+  Future<void> verifyEmailOtp(String email, String code) async {
+    if (!supabaseEnabled) return;
+    await Supabase.instance.client.auth.verifyOTP(
+      email: email.trim().toLowerCase(),
+      token: code.trim(),
+      type: OtpType.email,
+    );
+    await refreshFromSupabase();
+    _subscribeRealtime();
+  }
+
+  Future<void> signOut() async {
+    if (!supabaseEnabled) return;
+    await _realtimeChannel?.unsubscribe();
+    _realtimeChannel = null;
+    await Supabase.instance.client.auth.signOut();
+    resetDemo();
+  }
+
+  Future<void> refreshFromSupabase() async {
+    if (!isSignedIn) return;
+    _syncing = true;
+    notifyListeners();
+    final client = Supabase.instance.client;
+    final uid = client.auth.currentUser!.id;
+    try {
+      final profileRows = await client.from('public_profiles').select();
+      final fetched = (profileRows as List)
+          .map((row) => Profile.fromJson(Map<String, dynamic>.from(row as Map)))
+          .toList();
+
+      final me = fetched.where((p) => p.id == uid).firstOrNull;
+      if (me != null) {
+        _currentUser = me;
+        _users = fetched;
+      } else {
+        // First-time signed-in user: keep starter profile id synced with auth.uid
+        final email = client.auth.currentUser!.email ?? '';
+        final verification = detectVerification(email);
+        _currentUser = Profile(
+          id: uid,
+          name: email.split('@').first,
+          email: email,
+          city: 'Hyderabad',
+          locality: 'Kondapur',
+          languages: ['English'],
+          joinedAt: DateTime.now(),
+          verified: verification.verified,
+          verifiedBy: verification.verifiedBy,
+        );
+        _users = [_currentUser, ...fetched];
+      }
+
+      final blockRows = await client.from('blocks').select('blocked_id');
+      _blockedIds
+        ..clear()
+        ..addAll((blockRows as List).map((r) => (r as Map)['blocked_id'].toString()));
+
+      final reqRows = await client
+          .from('connection_requests')
+          .select()
+          .order('created_at', ascending: false);
+      _requests = (reqRows as List).map((raw) {
+        final r = Map<String, dynamic>.from(raw as Map);
+        return ConnectionRequest(
+          id: r['id'].toString(),
+          fromId: r['from_id'].toString(),
+          toId: r['to_id'].toString(),
+          status: RequestStatus.values.firstWhere(
+            (s) => s.name == r['status'],
+            orElse: () => RequestStatus.pending,
+          ),
+          createdAt: DateTime.parse(r['created_at'] as String),
+          note: (r['note'] as String?) ?? '',
+        );
+      }).toList();
+
+      final msgRows = await client
+          .from('messages')
+          .select()
+          .order('sent_at', ascending: true);
+      final grouped = <String, List<ChatMessage>>{};
+      for (final raw in (msgRows as List)) {
+        final m = Map<String, dynamic>.from(raw as Map);
+        final sender = m['sender_id'].toString();
+        final recipient = m['recipient_id'].toString();
+        final other = sender == uid ? recipient : sender;
+        grouped.putIfAbsent(other, () => []).add(
+              ChatMessage(
+                id: m['id'].toString(),
+                senderId: sender,
+                text: (m['body'] as String?) ?? '',
+                sentAt: DateTime.parse(m['sent_at'] as String),
+              ),
+            );
+      }
+      _conversations = grouped.entries
+          .map((e) => Conversation(id: 'c-${e.key}', participantId: e.key, messages: e.value))
+          .toList();
+    } catch (e) {
+      debugPrint('Supabase refresh failed: $e');
+    } finally {
+      _syncing = false;
+      notifyListeners();
+    }
+  }
+
+  void _subscribeRealtime() {
+    if (!isSignedIn) return;
+    _realtimeChannel?.unsubscribe();
+    final client = Supabase.instance.client;
+    _realtimeChannel = client
+        .channel('mitracircle-live')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'messages',
+          callback: (_) => refreshFromSupabase(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'connection_requests',
+          callback: (_) => refreshFromSupabase(),
+        )
+        .subscribe();
+  }
+
   Future<String?> sendRequest(Profile target, String note) async {
     final trimmed = note.trim();
     if (trimmed.length < 8) return 'Add a short intro (at least a few words).';
     if (requestsLeftToday <= 0) {
       return 'Daily limit of $dailyRequestLimit requests reached. Try again tomorrow.';
     }
+
+    if (isSignedIn) {
+      try {
+        final row = await Supabase.instance.client
+            .from('connection_requests')
+            .insert({
+              'from_id': _currentUser.id,
+              'to_id': target.id,
+              'note': trimmed,
+            })
+            .select()
+            .single();
+        _requests = [
+          ConnectionRequest(
+            id: row['id'].toString(),
+            fromId: _currentUser.id,
+            toId: target.id,
+            status: RequestStatus.pending,
+            createdAt: DateTime.parse(row['created_at'] as String),
+            note: trimmed,
+          ),
+          ..._requests,
+        ];
+        notifyListeners();
+        return null;
+      } on PostgrestException catch (e) {
+        return e.message;
+      } catch (e) {
+        return 'Could not send request: $e';
+      }
+    }
+
     final req = ConnectionRequest(
       id: _nextId('req'),
       fromId: _currentUser.id,
@@ -87,18 +290,6 @@ class AppStore extends ChangeNotifier {
     );
     _requests = [..._requests, req];
     notifyListeners();
-
-    if (supabaseEnabled) {
-      try {
-        await Supabase.instance.client.from('connection_requests').insert({
-          'from_id': _currentUser.id,
-          'to_id': target.id,
-          'note': trimmed,
-        });
-      } catch (e) {
-        debugPrint('Supabase sendRequest sync failed: $e');
-      }
-    }
     return null;
   }
 
@@ -115,16 +306,11 @@ class AppStore extends ChangeNotifier {
       final otherId = target!.fromId == _currentUser.id
           ? target!.toId
           : target!.fromId;
-      if (!_conversations.any((c) => c.participantId == otherId)) {
-        _conversations = [
-          ..._conversations,
-          Conversation(id: 'c-$otherId', participantId: otherId, messages: []),
-        ];
-      }
+      ensureConversation(otherId);
     }
     notifyListeners();
 
-    if (supabaseEnabled) {
+    if (isSignedIn) {
       try {
         await Supabase.instance.client
             .from('connection_requests')
@@ -168,7 +354,7 @@ class AppStore extends ChangeNotifier {
     }).toList();
     notifyListeners();
 
-    if (supabaseEnabled) {
+    if (isSignedIn) {
       try {
         await Supabase.instance.client.from('messages').insert({
           'sender_id': _currentUser.id,
@@ -192,7 +378,7 @@ class AppStore extends ChangeNotifier {
     }).toList();
     notifyListeners();
 
-    if (supabaseEnabled) {
+    if (isSignedIn) {
       try {
         await Supabase.instance.client.from('blocks').insert({
           'blocker_id': _currentUser.id,
@@ -205,7 +391,7 @@ class AppStore extends ChangeNotifier {
   }
 
   Future<void> reportUser(String userId, {String reason = 'Safety concern'}) async {
-    if (supabaseEnabled) {
+    if (isSignedIn) {
       try {
         await Supabase.instance.client.from('reports').insert({
           'reporter_id': _currentUser.id,
@@ -218,13 +404,24 @@ class AppStore extends ChangeNotifier {
     }
   }
 
-  void saveProfile(Profile updated) {
+  Future<void> saveProfile(Profile updated) async {
     _currentUser = updated;
     _users = _users.map((u) => u.id == updated.id ? updated : u).toList();
     if (!_users.any((u) => u.id == updated.id)) {
       _users = [updated, ..._users];
     }
     notifyListeners();
+
+    if (isSignedIn) {
+      try {
+        await Supabase.instance.client
+            .from('profiles')
+            .upsert(updated.toDbJson());
+        await refreshFromSupabase();
+      } catch (e) {
+        debugPrint('Supabase saveProfile failed: $e');
+      }
+    }
   }
 
   void registerUser(Profile newUser) {

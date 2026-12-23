@@ -185,9 +185,32 @@ class ProfileScreen extends StatelessWidget {
                     label: Text('Reset demo data'),
                   ),
                   SizedBox(height: 8),
+                  if (store.supabaseEnabled) ...[
+                    if (store.isSignedIn)
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          final messenger = ScaffoldMessenger.of(context);
+                          await store.signOut();
+                          messenger.showSnackBar(
+                            SnackBar(content: Text('Signed out')),
+                          );
+                        },
+                        icon: Icon(Icons.logout, size: 17),
+                        label: Text('Sign out'),
+                      )
+                    else
+                      OutlinedButton.icon(
+                        onPressed: () => _showOtpSheet(context, store),
+                        icon: Icon(Icons.verified_user_outlined, size: 17),
+                        label: Text('Sign in with Email OTP'),
+                      ),
+                    SizedBox(height: 8),
+                  ],
                   Text(
                     store.supabaseEnabled
-                        ? 'Connected to Supabase backend.'
+                        ? (store.isSignedIn
+                            ? 'Live mode: synced with Supabase Postgres & Realtime.'
+                            : 'Supabase connected — sign in with Email OTP for live data.')
                         : 'Running in local demo mode (zero cost). Pass SUPABASE_URL & SUPABASE_ANON_KEY to enable live backend.',
                     style: TextStyle(fontSize: 11, color: MitraColors.muted),
                   ),
@@ -198,5 +221,103 @@ class ProfileScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _showOtpSheet(BuildContext context, AppStore store) async {
+    final emailCtrl = TextEditingController();
+    final codeCtrl = TextEditingController();
+    var sent = false;
+    var busy = false;
+    String? error;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: Colors.white,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            4,
+            20,
+            MediaQuery.of(ctx).viewInsets.bottom + 20,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                sent ? 'Enter 6-digit code' : 'Sign in with Email OTP',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+              ),
+              SizedBox(height: 6),
+              Text(
+                sent
+                    ? 'We sent a code to ${emailCtrl.text.trim()}.'
+                    : 'Use a college or work email to earn a server-verified ✓ badge.',
+                style: TextStyle(fontSize: 12, color: MitraColors.muted),
+              ),
+              SizedBox(height: 12),
+              if (!sent)
+                TextField(
+                  controller: emailCtrl,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: InputDecoration(
+                    labelText: 'Email address',
+                    hintText: 'you@company.com or you@college.ac.in',
+                  ),
+                )
+              else
+                TextField(
+                  controller: codeCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(labelText: '6-digit code'),
+                ),
+              if (error != null) ...[
+                SizedBox(height: 8),
+                Text(error!, style: TextStyle(color: MitraColors.danger, fontSize: 12)),
+              ],
+              SizedBox(height: 12),
+              FilledButton(
+                onPressed: busy
+                    ? null
+                    : () async {
+                        final nav = Navigator.of(ctx);
+                        final messenger = ScaffoldMessenger.of(context);
+                        setSheet(() {
+                          busy = true;
+                          error = null;
+                        });
+                        try {
+                          if (!sent) {
+                            await store.sendEmailOtp(emailCtrl.text);
+                            setSheet(() => sent = true);
+                          } else {
+                            await store.verifyEmailOtp(emailCtrl.text, codeCtrl.text);
+                            nav.pop();
+                            messenger.showSnackBar(
+                              SnackBar(content: Text('Signed in to Supabase!')),
+                            );
+                          }
+                        } catch (e) {
+                          setSheet(() => error = e.toString());
+                        } finally {
+                          setSheet(() => busy = false);
+                        }
+                      },
+                child: Text(busy
+                    ? 'Please wait...'
+                    : sent
+                        ? 'Verify & Sign In'
+                        : 'Send Code'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    emailCtrl.dispose();
+    codeCtrl.dispose();
   }
 }
