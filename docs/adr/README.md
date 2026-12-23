@@ -7,6 +7,7 @@ This folder tracks important product, privacy, and technical decisions made for 
 | ADR | Title | Status | Date | Tags |
 | :--- | :--- | :--- | :--- | :--- |
 | [0001](0001-initial-mitracircle-baseline.md) | Initial MitraCircle Prototype Baseline | Accepted | 2026-12-23 | `baseline`, `product-scope`, `frontend`, `prototype`, `onboarding`, `discovery`, `chat`, `privacy`, `safety`, `hyderabad` |
+| [0005](0005-intro-message-and-daily-request-cap.md) | Require Short Intro Message and Cap Connection Requests at 3 Per Day | Accepted | 2026-12-23 | `connections`, `anti-spam`, `safety`, `women-safety`, `blocking`, `moderation`, `ui` |
 
 ## Standard Tags
 
