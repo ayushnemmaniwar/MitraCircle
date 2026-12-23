@@ -10,6 +10,7 @@ This folder tracks important product, privacy, and technical decisions made for 
 | [0002](0002-chat-starters-safety-and-search-fallback.md) | Chat Starter Prompts, In-Chat Safety Menu, and Empty-Search Fallback | Accepted | 2026-12-23 | `chat`, `discovery`, `filters`, `safety`, `blocking`, `moderation`, `ui`, `prototype` |
 | [0004](0004-college-and-work-email-verification-badges.md) | College and Work Email Verification Badges | Accepted | 2026-12-23 | `verification`, `auth`, `onboarding`, `profile`, `discovery`, `filters`, `safety`, `privacy`, `women-safety` |
 | [0007](0007-choose-flutter-and-supabase-for-mobile.md) | Choose Flutter and Supabase for the Production Mobile App | Accepted | 2026-12-23 | `mobile`, `frontend`, `backend`, `storage`, `auth`, `api`, `filters`, `chat`, `verification`, `privacy` |
+| [0008](0008-supabase-schema-and-rls-security-design.md) | Supabase Postgres Schema, RLS Security, Triggers, and Storage Design | Accepted | 2026-12-23 | `backend`, `storage`, `auth`, `privacy`, `safety`, `verification`, `anti-spam`, `blocking`, `data-minimization`, `performance` |
 
 ## Standard Tags
 

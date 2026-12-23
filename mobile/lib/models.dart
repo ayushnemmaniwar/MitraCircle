@@ -136,6 +136,66 @@ class Profile {
           hideCompanyUntilConnected ?? this.hideCompanyUntilConnected,
     );
   }
+
+  factory Profile.fromJson(Map<String, dynamic> json) => Profile(
+        id: json['id'] as String,
+        name: (json['name'] as String?) ?? '',
+        email: (json['email'] as String?) ?? '',
+        age: json['age'] as int?,
+        gender: (json['gender'] as String?) ?? '',
+        bio: (json['bio'] as String?) ?? '',
+        city: (json['city'] as String?) ?? '',
+        locality: (json['locality'] as String?) ?? '',
+        hometown: (json['hometown'] as String?) ?? '',
+        discoveryRange: (json['discovery_range'] as String?) ?? 'Nearby',
+        school: (json['school'] as String?) ?? '',
+        college: (json['college'] as String?) ?? '',
+        graduationYear: (json['graduation_year'] as String?) ?? '',
+        company: (json['company'] as String?) ?? '',
+        previousCompany: (json['previous_company'] as String?) ?? '',
+        profession: (json['profession'] as String?) ?? '',
+        languages: ((json['languages'] as List?) ?? const [])
+            .map((e) => e.toString())
+            .toList(),
+        interests: ((json['interests'] as List?) ?? const [])
+            .map((e) => e.toString())
+            .toList(),
+        avatar: (json['avatar_url'] as String?) ?? '',
+        joinedAt: json['joined_at'] != null
+            ? DateTime.parse(json['joined_at'] as String)
+            : DateTime.now(),
+        visible: (json['visible'] as bool?) ?? true,
+        verified: (json['verified'] as bool?) ?? false,
+        verifiedBy: (json['verified_by'] as String?) ?? '',
+        whoCanSee: WhoCanSeeX.fromDb(json['who_can_see'] as String?),
+        hideCompanyUntilConnected:
+            (json['hide_company_until_connected'] as bool?) ?? false,
+      );
+
+  Map<String, dynamic> toDbJson() => {
+        'id': id,
+        'name': name,
+        'email': email,
+        'age': age,
+        'gender': gender,
+        'bio': bio,
+        'city': city,
+        'locality': locality,
+        'hometown': hometown,
+        'school': school,
+        'college': college,
+        'graduation_year': graduationYear,
+        'company': company,
+        'previous_company': previousCompany,
+        'profession': profession,
+        'languages': languages,
+        'interests': interests,
+        'avatar_url': avatar,
+        'visible': visible,
+        'who_can_see': whoCanSee.dbValue,
+        'hide_company_until_connected': hideCompanyUntilConnected,
+        'discovery_range': discoveryRange,
+      };
 }
 
 class ConnectionRequest {
