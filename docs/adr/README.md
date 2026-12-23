@@ -7,6 +7,7 @@ This folder tracks important product, privacy, and technical decisions made for 
 | ADR | Title | Status | Date | Tags |
 | :--- | :--- | :--- | :--- | :--- |
 | [0001](0001-initial-mitracircle-baseline.md) | Initial MitraCircle Prototype Baseline | Accepted | 2026-12-23 | `baseline`, `product-scope`, `frontend`, `prototype`, `onboarding`, `discovery`, `chat`, `privacy`, `safety`, `hyderabad` |
+| [0006](0006-audience-privacy-and-company-visibility-controls.md) | Audience Privacy Controls and Hide Company Until Connected | Accepted | 2026-12-23 | `privacy`, `women-safety`, `safety`, `profile`, `discovery`, `onboarding`, `data-minimization`, `ui` |
 
 ## Standard Tags
 
