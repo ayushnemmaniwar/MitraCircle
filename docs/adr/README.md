@@ -7,6 +7,7 @@ This folder tracks important product, privacy, and technical decisions made for 
 | ADR | Title | Status | Date | Tags |
 | :--- | :--- | :--- | :--- | :--- |
 | [0001](0001-initial-mitracircle-baseline.md) | Initial MitraCircle Prototype Baseline | Accepted | 2026-12-23 | `baseline`, `product-scope`, `frontend`, `prototype`, `onboarding`, `discovery`, `chat`, `privacy`, `safety`, `hyderabad` |
+| [0003](0003-hide-exact-distances-use-area-bands.md) | Hide Exact Distances and Use Plain Area Bands | Accepted | 2026-12-23 | `location`, `privacy`, `safety`, `data-minimization`, `discovery`, `filters`, `ui`, `women-safety` |
 
 ## Standard Tags
 
