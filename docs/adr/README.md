@@ -7,6 +7,7 @@ This folder tracks important product, privacy, and technical decisions made for 
 | ADR | Title | Status | Date | Tags |
 | :--- | :--- | :--- | :--- | :--- |
 | [0001](0001-initial-mitracircle-baseline.md) | Initial MitraCircle Prototype Baseline | Accepted | 2026-12-23 | `baseline`, `product-scope`, `frontend`, `prototype`, `onboarding`, `discovery`, `chat`, `privacy`, `safety`, `hyderabad` |
+| [0004](0004-college-and-work-email-verification-badges.md) | College and Work Email Verification Badges | Accepted | 2026-12-23 | `verification`, `auth`, `onboarding`, `profile`, `discovery`, `filters`, `safety`, `privacy`, `women-safety` |
 
 ## Standard Tags
 
