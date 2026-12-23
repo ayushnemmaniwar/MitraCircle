@@ -21,6 +21,7 @@ class AppStore extends ChangeNotifier {
   int _counter = 100;
   bool _syncing = false;
   bool _needsOnboarding = false;
+  bool _hasLoadedProfile = false;
 
   AppStore({this.supabaseEnabled = false}) {
     if (supabaseEnabled) {
@@ -32,6 +33,7 @@ class AppStore extends ChangeNotifier {
           _realtimeChannel?.unsubscribe();
           _realtimeChannel = null;
           _needsOnboarding = false;
+          _hasLoadedProfile = false;
           notifyListeners();
         }
       });
@@ -54,7 +56,9 @@ class AppStore extends ChangeNotifier {
 
   bool get isSyncing => _syncing;
 
-  bool get needsOnboarding => isSignedIn && _needsOnboarding;
+  bool get hasLoadedProfile => _hasLoadedProfile;
+
+  bool get needsOnboarding => isSignedIn && _hasLoadedProfile && _needsOnboarding;
 
   Profile get currentUser => _currentUser;
   List<Profile> get allUsers => List.unmodifiable(_users);
@@ -110,11 +114,65 @@ class AppStore extends ChangeNotifier {
 
   String _nextId(String prefix) => '$prefix-${++_counter}';
 
+  static const authRedirectUrl = 'io.mitracircle.app://login-callback/';
+
+  Future<bool> signUpWithEmail(String email, String password) async {
+    if (!supabaseEnabled) return false;
+    final res = await Supabase.instance.client.auth.signUp(
+      email: email.trim().toLowerCase(),
+      password: password,
+      emailRedirectTo: kIsWeb ? null : authRedirectUrl,
+    );
+    if (res.session != null) {
+      await refreshFromSupabase();
+      _subscribeRealtime();
+      return true;
+    }
+    return false;
+  }
+
+  Future<void> signInWithEmail(String email, String password) async {
+    if (!supabaseEnabled) return;
+    await Supabase.instance.client.auth.signInWithPassword(
+      email: email.trim().toLowerCase(),
+      password: password,
+    );
+    await refreshFromSupabase();
+    _subscribeRealtime();
+  }
+
+  Future<void> resendConfirmationEmail(String email) async {
+    if (!supabaseEnabled) return;
+    await Supabase.instance.client.auth.resend(
+      type: OtpType.signup,
+      email: email.trim().toLowerCase(),
+      emailRedirectTo: kIsWeb ? null : authRedirectUrl,
+    );
+  }
+
+  Future<void> signInWithGoogle() async {
+    if (!supabaseEnabled) return;
+    await Supabase.instance.client.auth.signInWithOAuth(
+      OAuthProvider.google,
+      redirectTo: kIsWeb ? null : authRedirectUrl,
+      authScreenLaunchMode: LaunchMode.externalApplication,
+    );
+  }
+
+  Future<void> sendPasswordReset(String email) async {
+    if (!supabaseEnabled) return;
+    await Supabase.instance.client.auth.resetPasswordForEmail(
+      email.trim().toLowerCase(),
+      redirectTo: kIsWeb ? null : authRedirectUrl,
+    );
+  }
+
   Future<void> sendEmailOtp(String email) async {
     if (!supabaseEnabled) return;
     await Supabase.instance.client.auth.signInWithOtp(
       email: email.trim().toLowerCase(),
       shouldCreateUser: true,
+      emailRedirectTo: kIsWeb ? null : authRedirectUrl,
     );
   }
 
@@ -133,8 +191,14 @@ class AppStore extends ChangeNotifier {
     if (!supabaseEnabled) return;
     await _realtimeChannel?.unsubscribe();
     _realtimeChannel = null;
+    _needsOnboarding = false;
+    _hasLoadedProfile = false;
     await Supabase.instance.client.auth.signOut();
-    resetDemo();
+    _requests = [];
+    _conversations = [];
+    _users = [];
+    _blockedIds.clear();
+    notifyListeners();
   }
 
   Future<void> refreshFromSupabase() async {
@@ -175,6 +239,7 @@ class AppStore extends ChangeNotifier {
         _users = [_currentUser, ...fetched];
         _needsOnboarding = true;
       }
+      _hasLoadedProfile = true;
 
       final blockRows = await client.from('blocks').select('blocked_id');
       _blockedIds
