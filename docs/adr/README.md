@@ -1,0 +1,32 @@
+# Architecture & Product Decision Records (ADRs)
+
+This folder tracks important product, privacy, and technical decisions made for **MitraCircle** so the team always knows *what* we decided and *why*.
+
+## Index
+
+| ADR | Title | Status | Date | Tags |
+| :--- | :--- | :--- | :--- | :--- |
+| [0001](0001-initial-mitracircle-baseline.md) | Initial MitraCircle Prototype Baseline | Accepted | 2026-12-23 | `baseline`, `product-scope`, `frontend`, `prototype`, `onboarding`, `discovery`, `chat`, `privacy`, `safety`, `hyderabad` |
+
+## Standard Tags
+
+Reuse these lowercase kebab-case tags in each ADR's YAML frontmatter so humans and LLMs can find related decisions easily:
+
+- **Scope & Strategy:** `baseline`, `product-scope`, `prototype`, `events`, `monetization`, `b2b`, `hyderabad`
+- **User Flows:** `onboarding`, `profile`, `discovery`, `filters`, `connections`, `chat`, `notifications`
+- **Trust, Privacy & Safety:** `privacy`, `safety`, `verification`, `location`, `anti-spam`, `moderation`, `blocking`, `women-safety`, `data-minimization`
+- **Tech & Architecture:** `frontend`, `backend`, `storage`, `auth`, `api`, `performance`, `ui`
+
+Quick search tip:
+
+```bash
+grep -rn "privacy" docs/adr/
+```
+
+## How to Add a New ADR
+
+1. Copy [`0000-template.md`](0000-template.md) to a new file named `NNNN-short-title.md` (next sequential number).
+2. Fill in the YAML frontmatter and pick 3–10 tags from the **Standard Tags** list (add a new tag to the list above if truly needed).
+3. Keep the language plain and concise — explain the context, the decision, the trade-offs, and any alternatives you ruled out.
+4. Add a row (including tags) to the **Index** table above in the same PR as your change.
+5. Never rewrite an accepted ADR's history; if a decision changes later, mark the old ADR `Superseded` with `superseded_by: NNNN` and add a new ADR.
