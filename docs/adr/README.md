@@ -8,6 +8,7 @@ This folder tracks important product, privacy, and technical decisions made for 
 | :--- | :--- | :--- | :--- | :--- |
 | [0001](0001-initial-mitracircle-baseline.md) | Initial MitraCircle Prototype Baseline | Accepted | 2026-12-23 | `baseline`, `product-scope`, `frontend`, `prototype`, `onboarding`, `discovery`, `chat`, `privacy`, `safety`, `hyderabad` |
 | [0002](0002-chat-starters-safety-and-search-fallback.md) | Chat Starter Prompts, In-Chat Safety Menu, and Empty-Search Fallback | Accepted | 2026-12-23 | `chat`, `discovery`, `filters`, `safety`, `blocking`, `moderation`, `ui`, `prototype` |
+| [0004](0004-college-and-work-email-verification-badges.md) | College and Work Email Verification Badges | Accepted | 2026-12-23 | `verification`, `auth`, `onboarding`, `profile`, `discovery`, `filters`, `safety`, `privacy`, `women-safety` |
 
 ## Standard Tags
 

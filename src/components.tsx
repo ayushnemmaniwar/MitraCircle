@@ -12,6 +12,16 @@ export function Avatar({ profile, size = 'md', online = false }: { profile: Prof
   )
 }
 
+export function VerifiedBadge({ profile, showLabel = false }: { profile: Profile; showLabel?: boolean }) {
+  if (!profile.verified) return null
+  return (
+    <span className="verified-badge" title={`Verified via ${profile.verifiedBy || 'email'}`}>
+      <BadgeCheck size={13} />
+      {showLabel ? `Verified · ${profile.verifiedBy || 'Email'}` : 'Verified'}
+    </span>
+  )
+}
+
 export function ProfileCard({ profile, data, onOpen, onConnect, onMessage, compact = false }: {
   profile: Profile
   data: AppData
@@ -35,6 +45,7 @@ export function ProfileCard({ profile, data, onOpen, onConnect, onMessage, compa
         <div className="profile-card-heading">
           <div>
             <button className="text-button name-button" onClick={() => onOpen(profile)}>{profile.name}{profile.age ? <span>, {profile.age}</span> : null}</button>
+            {profile.verified && <span className="verified-inline" title={`Verified via ${profile.verifiedBy || 'email'}`}><BadgeCheck size={13} /></span>}
             <div className="subtle-line"><MapPin size={13} /> {profile.locality}, {profile.city}{profile.city === data.currentUser.city && profile.distance ? ` · ${profile.distance} km` : ''}</div>
           </div>
         </div>
