@@ -202,20 +202,19 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                       onMessage: () {},
                     );
                   } else if (v == 'report') {
+                    final messenger = ScaffoldMessenger.of(context);
                     await widget.store.reportUser(p.id);
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Report recorded. Thank you.')),
-                      );
-                    }
+                    messenger.showSnackBar(
+                      SnackBar(content: Text('Report recorded. Thank you.')),
+                    );
                   } else if (v == 'block') {
+                    final nav = Navigator.of(context);
+                    final messenger = ScaffoldMessenger.of(context);
                     await widget.store.blockUser(p.id);
-                    if (mounted) {
-                      Navigator.of(context).pop();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('$firstName has been blocked.')),
-                      );
-                    }
+                    nav.pop();
+                    messenger.showSnackBar(
+                      SnackBar(content: Text('$firstName has been blocked.')),
+                    );
                   }
                 },
                 itemBuilder: (_) => [
