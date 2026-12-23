@@ -173,7 +173,11 @@ function App() {
               {page === 'Discover' && <DiscoverPage data={data} users={visibleUsers} onOpen={openProfile} onConnect={connect} onMessage={openChat} onSearch={() => navigate('Search')} />}
               {page === 'Search' && <SearchPage data={data} users={visibleUsers} onOpen={openProfile} onConnect={connect} onMessage={openChat} />}
               {page === 'Connections' && <ConnectionsPage data={data} onOpen={openProfile} onMessage={openChat} onUpdate={updateRequest} onDiscover={() => navigate('Discover')} />}
-              {page === 'Messages' && <MessagesPage data={data} activeChat={activeChat} setActiveChat={setActiveChat} onOpen={openProfile} onSend={(participantId, text) => {
+              {page === 'Messages' && <MessagesPage data={data} activeChat={activeChat} setActiveChat={setActiveChat} onOpen={openProfile} onBlock={(profile) => {
+                setData((current) => ({ ...current, blockedIds: [...new Set([...current.blockedIds, profile.id])] }))
+                setActiveChat('')
+                setToast(`${profile.name.split(' ')[0]} is blocked and hidden from your chats`)
+              }} onReport={() => setToast('Thanks for letting us know. Your report has been recorded for this prototype.')} onSend={(participantId, text) => {
                 setData((current) => ({ ...current, conversations: current.conversations.map((conversation) => conversation.participantId === participantId ? { ...conversation, messages: [...conversation.messages, { id: makeId(), senderId: current.currentUser.id, text, sentAt: new Date().toISOString() }] } : conversation) }))
               }} />}
               {page === 'My Profile' && <MyProfilePage data={data} onSave={saveProfile} onReset={resetDemo} onCreateAccount={() => setShowRegistration(true)} />}
@@ -243,6 +247,11 @@ function SearchPage({ data, users, onOpen, onConnect, onMessage }: { data: AppDa
   const [filters, setFilters] = useState<SearchFilters>({ ...emptyFilters, city: data.currentUser.city })
   const [draft, setDraft] = useState<SearchFilters>({ ...emptyFilters, city: data.currentUser.city })
   const results = useMemo(() => filterProfiles(users, filters, data.currentUser), [users, filters, data.currentUser])
+  const broaderMatches = useMemo(() => {
+    if (results.length > 0) return []
+    const cityFallback = users.filter((profile) => !filters.city || profile.city === filters.city)
+    return [...(cityFallback.length ? cityFallback : users)].sort((a, b) => matchingScore(data.currentUser, b) - matchingScore(data.currentUser, a)).slice(0, 3)
+  }, [results.length, users, filters.city, data.currentUser])
   const selectOptions = {
     city: [...new Set(users.map((user) => user.city))],
     locality: localities,
@@ -286,7 +295,17 @@ function SearchPage({ data, users, onOpen, onConnect, onMessage }: { data: AppDa
         <section className="search-results">
           <div className="results-top"><div><strong>{results.length}</strong> people in your circle{filters.city && <> in <strong>{filters.city}</strong></>}</div><label className="sort-select"><ArrowDownUp size={14} /><span>Sort by</span><select value={filters.sort} onChange={(event) => { const sort = event.target.value as SearchFilters['sort']; setFilters((current) => ({ ...current, sort })); setDraft((current) => ({ ...current, sort })) }}><option value="relevance">Relevance</option><option value="distance">Distance</option><option value="recent">Recently joined</option></select></label></div>
           {activeFilters.length > 0 && <div className="active-chips">{activeFilters.map(([key, label]) => <button className="filter-chip" key={key} onClick={() => { updateDraft(key, ''); setFilters((current) => ({ ...current, [key]: '' })) }}>{label}: {key === 'radius' ? `${filters[key]} km` : filters[key]} <X size={13} /></button>)}</div>}
-          {results.length ? <div className="profile-grid search-grid">{results.map((profile) => <ProfileCard key={profile.id} profile={profile} data={data} onOpen={onOpen} onConnect={onConnect} onMessage={onMessage} />)}</div> : <EmptyState icon={Search} title="No people found just yet" description="Try broadening your search or removing a filter to discover more people." action="Clear filters" onAction={clearFilters} />}
+          {results.length ? <div className="profile-grid search-grid">{results.map((profile) => <ProfileCard key={profile.id} profile={profile} data={data} onOpen={onOpen} onConnect={onConnect} onMessage={onMessage} />)}</div> : (
+            <div className="search-fallback">
+              <EmptyState icon={Search} title="No exact matches yet" description="Those filters were a bit too narrow — here are a few people you might still click with nearby." action="Clear filters" onAction={clearFilters} />
+              {broaderMatches.length > 0 && (
+                <div className="broader-matches">
+                  <h3>Suggested nearby instead</h3>
+                  <div className="profile-grid search-grid">{broaderMatches.map((profile) => <ProfileCard key={profile.id} profile={profile} data={data} onOpen={onOpen} onConnect={onConnect} onMessage={onMessage} compact />)}</div>
+                </div>
+              )}
+            </div>
+          )}
         </section>
       </div>
     </>
@@ -331,15 +350,24 @@ function ConnectionsPage({ data, onOpen, onMessage, onUpdate, onDiscover }: {
   )
 }
 
-function MessagesPage({ data, activeChat, setActiveChat, onOpen, onSend }: { data: AppData; activeChat: string; setActiveChat: (id: string) => void; onOpen: (profile: Profile) => void; onSend: (participantId: string, text: string) => void }) {
+function MessagesPage({ data, activeChat, setActiveChat, onOpen, onBlock, onReport, onSend }: { data: AppData; activeChat: string; setActiveChat: (id: string) => void; onOpen: (profile: Profile) => void; onBlock: (profile: Profile) => void; onReport: () => void; onSend: (participantId: string, text: string) => void }) {
   const [text, setText] = useState('')
   const [query, setQuery] = useState('')
   const [showList, setShowList] = useState(true)
+  const [menuOpen, setMenuOpen] = useState(false)
   const connectedIds = connectionsIds(data)
-  const conversations = data.conversations.filter((conversation) => connectedIds.has(conversation.participantId)).map((conversation) => ({ ...conversation, profile: data.users.find((user) => user.id === conversation.participantId) })).filter((item): item is typeof item & { profile: Profile } => Boolean(item.profile))
+  const conversations = data.conversations.filter((conversation) => connectedIds.has(conversation.participantId) && !data.blockedIds.includes(conversation.participantId)).map((conversation) => ({ ...conversation, profile: data.users.find((user) => user.id === conversation.participantId) })).filter((item): item is typeof item & { profile: Profile } => Boolean(item.profile))
   const filteredConversations = conversations.filter((conversation) => conversation.profile.name.toLowerCase().includes(query.trim().toLowerCase()))
   const active = conversations.find((conversation) => conversation.participantId === activeChat) ?? conversations[0]
+  const starters = active ? [
+    `Hey ${active.profile.name.split(' ')[0]}! Grab chai around ${active.profile.locality || active.profile.city} this weekend?`,
+    active.profile.college && active.profile.college === data.currentUser.college
+      ? `Which batch were you at ${active.profile.college}?`
+      : `Any favourite spots or tips around ${active.profile.locality || active.profile.city}?`,
+    `What do you usually do on weekends in ${active.profile.city}?`,
+  ] : []
   useEffect(() => { if (!activeChat && conversations[0]) setActiveChat(conversations[0].participantId) }, [activeChat, conversations, setActiveChat])
+  useEffect(() => { setMenuOpen(false) }, [activeChat])
   function sendMessage(event: FormEvent) {
     event.preventDefault()
     const message = text.trim()
@@ -367,11 +395,12 @@ function MessagesPage({ data, activeChat, setActiveChat, onOpen, onSend }: { dat
         </aside>
         <section className={`chat-panel ${showList ? 'chat-panel-hidden-mobile' : ''}`}>
           {active ? <>
-            <header className="chat-header"><button className="chat-back icon-button" onClick={() => setShowList(true)} aria-label="Back to conversations"><ArrowLeft size={18} /></button><Avatar profile={active.profile} size="sm" online /><div className="chat-person"><strong>{active.profile.name}</strong><span><i className="green-dot" /> Connected · {active.profile.city}</span></div><button className="icon-button" aria-label="View profile" onClick={() => onOpen(active.profile)}><MoreHorizontal size={18} /></button></header>
+            <header className="chat-header"><button className="chat-back icon-button" onClick={() => setShowList(true)} aria-label="Back to conversations"><ArrowLeft size={18} /></button><Avatar profile={active.profile} size="sm" online /><div className="chat-person"><strong>{active.profile.name}</strong><span><i className="green-dot" /> Connected · {active.profile.city}</span></div><div className="chat-menu-wrap"><button className="icon-button" aria-label="Chat options" onClick={() => setMenuOpen(!menuOpen)}><MoreHorizontal size={18} /></button>{menuOpen && <div className="dropdown-menu"><button onClick={() => { onOpen(active.profile); setMenuOpen(false) }}>View profile</button><button onClick={() => { onReport(); setMenuOpen(false) }}>Report person</button><button className="danger-text" onClick={() => { onBlock(active.profile); setMenuOpen(false) }}>Block this person</button></div>}</div></header>
             <div className="chat-messages">
               <div className="chat-intro"><Avatar profile={active.profile} size="lg" /><strong>You and {active.profile.name.split(' ')[0]} are connected</strong><span>You both have a little more in common than you thought.</span></div>
               {active.messages.map((message) => <div className={`message-row ${message.senderId === data.currentUser.id ? 'message-mine' : ''}`} key={message.id}>{message.senderId !== data.currentUser.id && <Avatar profile={active.profile} size="sm" />}<div className="message-content"><div className="message-bubble">{message.text}</div><time>{timeLabel(message.sentAt)}</time></div></div>)}
             </div>
+            <div className="chat-starters" aria-label="Conversation starters">{starters.map((prompt) => <button key={prompt} type="button" className="chat-starter-chip" onClick={() => setText(prompt)}>{prompt}</button>)}</div>
             <form className="message-composer" onSubmit={sendMessage}><input value={text} onChange={(event) => setText(event.target.value)} placeholder={`Message ${active.profile.name.split(' ')[0]}...`} aria-label="Message" /><span className="composer-hint">Keep it kind, keep it you</span><SendButton disabled={!text.trim()} /></form>
           </> : <EmptyState icon={MessageCircle} title="Your next conversation starts here" description="When you connect with someone, you can get to know them right here." />}
         </section>
