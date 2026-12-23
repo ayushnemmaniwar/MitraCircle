@@ -8,7 +8,7 @@ import {
 import { Avatar, CloseButton, ConnectionAction, EmptyState, ProfileCard, SendButton } from './components'
 import { createInitialData, interestOptions, languageOptions, localities } from './data/mockUsers'
 import type { AppData, ConnectionRequest, Page, Profile } from './types'
-import { emptyFilters, filterProfiles, isConnected, matchingScore, pendingRequest, profileCompletion, sharedDetails, timeLabel, type SearchFilters } from './utils'
+import { DAILY_REQUEST_LIMIT, emptyFilters, filterProfiles, isConnected, matchingScore, pendingRequest, profileCompletion, requestsSentToday, sharedDetails, timeLabel, type SearchFilters } from './utils'
 import './styles.css'
 
 const storageKey = 'mitracircle-prototype-v1'
@@ -46,6 +46,7 @@ function App() {
   const [showMobileNav, setShowMobileNav] = useState(false)
   const [showRegistration, setShowRegistration] = useState(false)
   const [activeChat, setActiveChat] = useState('')
+  const [requestTarget, setRequestTarget] = useState<Profile | null>(null)
 
   useEffect(() => {
     localStorage.setItem(storageKey, JSON.stringify(data))
@@ -58,7 +59,9 @@ function App() {
   }, [toast])
 
   const visibleUsers = useMemo(() => data.users.filter((user) => user.id !== data.currentUser.id && user.visible && !data.blockedIds.includes(user.id)), [data.users, data.currentUser.id, data.blockedIds])
-  const requestCounts = useMemo(() => data.requests.filter((item) => item.status === 'pending' && item.toId === data.currentUser.id).length, [data])
+  const requestCounts = useMemo(() => data.requests.filter((item) => item.status === 'pending' && item.toId === data.currentUser.id && !data.blockedIds.includes(item.fromId)).length, [data])
+  const sentToday = useMemo(() => requestsSentToday(data), [data])
+  const requestsLeft = Math.max(0, DAILY_REQUEST_LIMIT - sentToday)
   const connections = useMemo(() => data.requests.filter((item) => item.status === 'accepted' && (item.fromId === data.currentUser.id || item.toId === data.currentUser.id)), [data])
 
   function navigate(nextPage: Page) {
@@ -89,9 +92,28 @@ function App() {
       }
       return
     }
-    const request: ConnectionRequest = { id: makeId(), fromId: data.currentUser.id, toId: profile.id, status: 'pending', createdAt: new Date().toISOString() }
+    if (requestsLeft <= 0) {
+      setToast(`Daily limit reached (${DAILY_REQUEST_LIMIT}/day) — try again tomorrow to keep inboxes calm`)
+      return
+    }
+    setRequestTarget(profile)
+  }
+
+  function sendConnectionRequest(profile: Profile, note: string) {
+    const request: ConnectionRequest = { id: makeId(), fromId: data.currentUser.id, toId: profile.id, status: 'pending', createdAt: new Date().toISOString(), note: note.trim() }
     setData((current) => ({ ...current, requests: [...current.requests, request] }))
-    setToast(`Connection request sent to ${profile.name.split(' ')[0]}`)
+    setRequestTarget(null)
+    setToast(`Intro request sent to ${profile.name.split(' ')[0]} (${Math.max(0, requestsLeft - 1)} left today)`)
+  }
+
+  function blockPerson(profile: Profile) {
+    setData((current) => ({
+      ...current,
+      blockedIds: [...new Set([...current.blockedIds, profile.id])],
+      requests: current.requests.map((item) => item.status === 'pending' && (item.fromId === profile.id || item.toId === profile.id) ? { ...item, status: 'rejected' } : item),
+    }))
+    setSelectedProfile(null)
+    setToast(`${profile.name.split(' ')[0]} is hidden from your discovery`)
   }
 
   function updateRequest(id: string, status: ConnectionRequest['status']) {
@@ -172,7 +194,7 @@ function App() {
             <div className="page-content">
               {page === 'Discover' && <DiscoverPage data={data} users={visibleUsers} onOpen={openProfile} onConnect={connect} onMessage={openChat} onSearch={() => navigate('Search')} />}
               {page === 'Search' && <SearchPage data={data} users={visibleUsers} onOpen={openProfile} onConnect={connect} onMessage={openChat} />}
-              {page === 'Connections' && <ConnectionsPage data={data} onOpen={openProfile} onMessage={openChat} onUpdate={updateRequest} onDiscover={() => navigate('Discover')} />}
+              {page === 'Connections' && <ConnectionsPage data={data} requestsLeft={requestsLeft} onOpen={openProfile} onMessage={openChat} onUpdate={updateRequest} onBlock={blockPerson} onDiscover={() => navigate('Discover')} />}
               {page === 'Messages' && <MessagesPage data={data} activeChat={activeChat} setActiveChat={setActiveChat} onOpen={openProfile} onSend={(participantId, text) => {
                 setData((current) => ({ ...current, conversations: current.conversations.map((conversation) => conversation.participantId === participantId ? { ...conversation, messages: [...conversation.messages, { id: makeId(), senderId: current.currentUser.id, text, sentAt: new Date().toISOString() }] } : conversation) }))
               }} />}
@@ -182,11 +204,8 @@ function App() {
           <nav className="mobile-bottom-nav">
             {navItems.map(({ name, icon: Icon }) => <button key={name} className={page === name ? 'mobile-nav-active' : ''} onClick={() => navigate(name)} aria-label={name}><Icon size={19} /><span>{name === 'My Profile' ? 'Profile' : name}</span></button>)}
           </nav>
-          {selectedProfile && <ProfileModal profile={selectedProfile} data={data} onClose={() => setSelectedProfile(null)} onConnect={connect} onMessage={openChat} onBlock={() => {
-            setData((current) => ({ ...current, blockedIds: [...new Set([...current.blockedIds, selectedProfile.id])] }))
-            setSelectedProfile(null)
-            setToast(`${selectedProfile.name.split(' ')[0]} is hidden from your discovery`)
-          }} onReport={() => setToast('Thanks for letting us know. Your report has been recorded for this prototype.')} />}
+          {selectedProfile && <ProfileModal profile={selectedProfile} data={data} onClose={() => setSelectedProfile(null)} onConnect={connect} onMessage={openChat} onBlock={() => blockPerson(selectedProfile)} onReport={() => setToast('Thanks for letting us know. Your report has been recorded for this prototype.')} />}
+          {requestTarget && <IntroRequestModal profile={requestTarget} currentUser={data.currentUser} requestsLeft={requestsLeft} onClose={() => setRequestTarget(null)} onSend={(note) => sendConnectionRequest(requestTarget, note)} />}
           {toast && <div className="toast"><span className="toast-check"><Check size={15} /></span>{toast}<button aria-label="Dismiss notification" onClick={() => setToast('')}><X size={15} /></button></div>}
         </>
       ) : <RegistrationPage onComplete={(profile) => {
@@ -293,18 +312,18 @@ function SearchPage({ data, users, onOpen, onConnect, onMessage }: { data: AppDa
   )
 }
 
-function ConnectionsPage({ data, onOpen, onMessage, onUpdate, onDiscover }: {
-  data: AppData; onOpen: (profile: Profile) => void; onMessage: (profile: Profile) => void; onUpdate: (id: string, status: ConnectionRequest['status']) => void; onDiscover: () => void
+function ConnectionsPage({ data, requestsLeft, onOpen, onMessage, onUpdate, onBlock, onDiscover }: {
+  data: AppData; requestsLeft: number; onOpen: (profile: Profile) => void; onMessage: (profile: Profile) => void; onUpdate: (id: string, status: ConnectionRequest['status']) => void; onBlock: (profile: Profile) => void; onDiscover: () => void
 }) {
   const [tab, setTab] = useState<'connections' | 'received' | 'sent'>('connections')
   const accepted = data.requests.filter((item) => item.status === 'accepted' && (item.fromId === data.currentUser.id || item.toId === data.currentUser.id))
-  const received = data.requests.filter((item) => item.status === 'pending' && item.toId === data.currentUser.id)
+  const received = data.requests.filter((item) => item.status === 'pending' && item.toId === data.currentUser.id && !data.blockedIds.includes(item.fromId))
   const sent = data.requests.filter((item) => item.status === 'pending' && item.fromId === data.currentUser.id)
   const profilesFor = (items: ConnectionRequest[]) => items.map((request) => ({ request, profile: data.users.find((user) => user.id === (request.fromId === data.currentUser.id ? request.toId : request.fromId)) })).filter((item): item is { request: ConnectionRequest; profile: Profile } => Boolean(item.profile))
   const requests = tab === 'connections' ? profilesFor(accepted) : profilesFor(tab === 'received' ? received : sent)
   return (
     <>
-      <PageHeading eyebrow="YOUR PEOPLE" title="Connections" subtitle="A little more familiar, one connection at a time." action={<button className="button button-primary" onClick={onDiscover}><Plus size={16} /> Meet someone new</button>} />
+      <PageHeading eyebrow="YOUR PEOPLE" title="Connections" subtitle={`A little more familiar, one connection at a time · ${requestsLeft} of ${DAILY_REQUEST_LIMIT} requests left today.`} action={<button className="button button-primary" onClick={onDiscover}><Plus size={16} /> Meet someone new</button>} />
       <div className="connection-tabs">
         <button className={tab === 'connections' ? 'tab-active' : ''} onClick={() => setTab('connections')}>My connections <span>{accepted.length}</span></button>
         <button className={tab === 'received' ? 'tab-active' : ''} onClick={() => setTab('received')}>Received {received.length > 0 && <span className="tab-count-alert">{received.length}</span>}</button>
@@ -315,11 +334,11 @@ function ConnectionsPage({ data, onOpen, onMessage, onUpdate, onDiscover }: {
           <div className="connection-list">{requests.map(({ request, profile }) => {
             const inbound = request.toId === data.currentUser.id
             return <article className="connection-row" key={request.id}>
-              <button className="connection-profile" onClick={() => onOpen(profile)}><Avatar profile={profile} size="md" /><span className="connection-copy"><strong>{profile.name}</strong><small>{profile.profession} at {profile.company || '—'}</small><small className="connection-context">{profile.city} · {profile.college || profile.locality}</small></span></button>
+              <button className="connection-profile" onClick={() => onOpen(profile)}><Avatar profile={profile} size="md" /><span className="connection-copy"><strong>{profile.name}</strong><small>{profile.profession} at {profile.company || '—'}</small><small className="connection-context">{profile.city} · {profile.college || profile.locality}</small>{tab !== 'connections' && request.note && <span className="request-note">“{request.note}”</span>}</span></button>
               <div className="connection-meta">{tab === 'connections' ? <span className="status-pill status-connected"><Check size={13} /> Connected</span> : <span className="request-date">{timeLabel(request.createdAt)}</span>}
                 <div className="connection-actions">
                   {tab === 'connections' ? <button className="button button-primary button-small" onClick={() => onMessage(profile)}><MessageCircle size={15} /> Message</button> :
-                    tab === 'received' ? <><ConnectionAction label="Accept" onClick={() => onUpdate(request.id, 'accepted')} /><button className="button button-quiet button-small" onClick={() => onUpdate(request.id, 'rejected')}>Decline</button></> :
+                    tab === 'received' ? <><ConnectionAction label="Accept" onClick={() => onUpdate(request.id, 'accepted')} /><button className="button button-quiet button-small" onClick={() => onUpdate(request.id, 'rejected')}>Decline</button><button className="button button-quiet button-small danger-text" onClick={() => onBlock(profile)}>Block</button></> :
                     <><span className="status-pill status-pending">Pending</span><button className="button button-quiet button-small" onClick={() => onUpdate(request.id, 'cancelled')}>Cancel</button></>}
                   {!inbound && tab === 'connections' && <button className="icon-button" aria-label="View profile" onClick={() => onOpen(profile)}><ChevronRight size={17} /></button>}
                 </div>
@@ -478,6 +497,46 @@ function ProfileModal({ profile, data, onClose, onConnect, onMessage, onBlock, o
       {!previewOnly && <div className="modal-actions">{connected ? <button className="button button-primary" onClick={() => onMessage?.(profile)}><MessageCircle size={16} /> Message {profile.name.split(' ')[0]}</button> : <button className="button button-primary" disabled={Boolean(request && request.fromId === data.currentUser.id)} onClick={() => onConnect?.(profile)}>{request && request.fromId === data.currentUser.id ? <><Check size={16} /> Request sent</> : request ? <><Check size={16} /> Accept request</> : <><Plus size={16} /> Send connection request</>}</button>}<span className="privacy-assurance"><ShieldCheck size={14} /> Exact locations are never shared</span></div>}
     </div>
   </section></div>
+}
+
+function IntroRequestModal({ profile, currentUser, requestsLeft, onClose, onSend }: {
+  profile: Profile; currentUser: Profile; requestsLeft: number; onClose: () => void; onSend: (note: string) => void
+}) {
+  const [note, setNote] = useState('')
+  const [error, setError] = useState('')
+  const firstName = profile.name.split(' ')[0]
+  const starters = [
+    currentUser.college && currentUser.college === profile.college
+      ? `Hey ${firstName}! Saw we both went to ${profile.college} — would love to connect.`
+      : `Hey ${firstName}! I'm around ${currentUser.locality || currentUser.city} and building a small circle here.`,
+    currentUser.hometown && currentUser.hometown === profile.hometown
+      ? `Hi ${firstName}! Always nice to meet someone else from ${profile.hometown}.`
+      : `Hi ${firstName}! Any favourite weekend spots or tips around ${profile.locality || profile.city}?`,
+    `Hey ${firstName}! Would love to chat and maybe grab chai sometime.`,
+  ]
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    if (note.trim().length < 8) { setError('Add a short intro (at least a few words) before sending.'); return }
+    onSend(note.trim())
+  }
+  return (
+    <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+      <section className="intro-modal" role="dialog" aria-modal="true" aria-label={`Send intro to ${profile.name}`}>
+        <div className="intro-modal-head">
+          <div className="intro-modal-person"><Avatar profile={profile} size="md" /><div><h3>Say hello to {firstName}</h3><span>{requestsLeft} of {DAILY_REQUEST_LIMIT} requests left today</span></div></div>
+          <CloseButton onClick={onClose} />
+        </div>
+        <p className="intro-modal-sub">A short, friendly intro helps reduce spam and gets more replies.</p>
+        <div className="intro-starters">{starters.map((starter) => <button key={starter} type="button" className="intro-starter-chip" onClick={() => { setNote(starter); setError('') }}>{starter}</button>)}</div>
+        <form onSubmit={submit}>
+          <textarea rows={3} maxLength={200} value={note} onChange={(event) => { setNote(event.target.value); setError('') }} placeholder={`Write a short note to ${firstName}...`} />
+          <div className="intro-meta"><span>{note.length}/200</span><span>Daily cap keeps inboxes calm</span></div>
+          {error && <p className="form-error">{error}</p>}
+          <div className="form-actions"><button type="button" className="button button-quiet" onClick={onClose}>Cancel</button><button type="submit" className="button button-primary"><Send size={15} /> Send request</button></div>
+        </form>
+      </section>
+    </div>
+  )
 }
 
 function RegistrationPage({ onComplete, onBack }: { onComplete: (profile: Profile) => void; onBack: () => void }) {

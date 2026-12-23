@@ -81,18 +81,18 @@ export const mockProfiles: Profile[] = seeds.map((profile, index) => ({
 
 const day = 24 * 60 * 60 * 1000
 const now = Date.now()
-const seedRequest = (id: string, fromId: string, toId: string, status: 'pending' | 'accepted', daysAgo: number) => ({
-  id, fromId, toId, status, createdAt: new Date(now - daysAgo * day).toISOString(),
+const seedRequest = (id: string, fromId: string, toId: string, status: 'pending' | 'accepted', daysAgo: number, note?: string) => ({
+  id, fromId, toId, status, createdAt: new Date(now - daysAgo * day).toISOString(), ...(note ? { note } : {}),
 })
 
 export const createInitialData = (): AppData => ({
   currentUser: demoUser,
   users: mockProfiles,
   requests: [
-    seedRequest('request-rahul', 'person-1', 'me', 'pending', 1),
-    seedRequest('request-priya', 'person-4', 'me', 'pending', 3),
-    seedRequest('request-vikram', 'person-7', 'me', 'pending', 2),
-    seedRequest('request-meera', 'me', 'person-8', 'pending', 1),
+    seedRequest('request-rahul', 'person-1', 'me', 'pending', 1, 'Hey Ayush! Also from Nagpur & VNR — up for badminton or chai around Kondapur?'),
+    seedRequest('request-priya', 'person-4', 'me', 'pending', 3, 'Hi! Saw we both work at Salesforce in Hyderabad. Would love to connect!'),
+    seedRequest('request-vikram', 'person-7', 'me', 'pending', 2, 'Hello from a VNR 2019 senior! Happy to swap table tennis & city tips.'),
+    seedRequest('request-meera', 'me', 'person-8', 'pending', 1, 'Hey Meera! Saw you went to VNR too — hope Hyderabad is treating you well.'),
     seedRequest('request-arjun', 'me', 'person-5', 'accepted', 8),
     seedRequest('request-sneha', 'person-6', 'me', 'accepted', 12),
   ],

@@ -88,4 +88,15 @@ export const timeLabel = (value: string) => {
     : date.toLocaleDateString([], { month: 'short', day: 'numeric' })
 }
 
+export const DAILY_REQUEST_LIMIT = 3
+
+export const requestsSentToday = (data: AppData) => {
+  const today = new Date().toDateString()
+  return data.requests.filter((request) => (
+    request.fromId === data.currentUser.id &&
+    request.status !== 'cancelled' &&
+    new Date(request.createdAt).toDateString() === today
+  )).length
+}
+
 export const initials = (name: string) => name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()

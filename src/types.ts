@@ -29,6 +29,7 @@ export type ConnectionRequest = {
   toId: string
   status: 'pending' | 'accepted' | 'rejected' | 'cancelled'
   createdAt: string
+  note?: string
 }
 
 export type ChatMessage = {
