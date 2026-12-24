@@ -1,4 +1,6 @@
-create or replace function public.get_my_location_bands()
+drop function if exists public.get_my_location_bands();
+
+create function public.get_my_location_bands()
 returns table (
   profile_id uuid,
   proximity_band text,
@@ -59,3 +61,6 @@ as $$
   from nearby
   order by nearby.distance_km, nearby.id;
 $$;
+
+revoke all on function public.get_my_location_bands() from public, anon;
+grant execute on function public.get_my_location_bands() to authenticated;
