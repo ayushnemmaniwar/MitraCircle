@@ -430,6 +430,42 @@ create policy "device_tokens_delete_own"
   to authenticated
   using (user_id = (select auth.uid()));
 
+-- Reassigns a device token to the current authenticated user safely across account switches
+create or replace function app_private.claim_device_token(p_token text, p_platform text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  v_uid uuid := (select auth.uid());
+begin
+  if v_uid is null then
+    raise exception 'Not authenticated';
+  end if;
+  if p_token is null or char_length(trim(p_token)) = 0 then
+    raise exception 'Invalid device token';
+  end if;
+  if p_platform not in ('android', 'ios', 'web') then
+    raise exception 'Invalid platform';
+  end if;
+
+  insert into public.device_tokens (user_id, token, platform, updated_at)
+  values (v_uid, trim(p_token), p_platform, now())
+  on conflict (token) do update
+    set user_id = excluded.user_id,
+        platform = excluded.platform,
+        updated_at = now();
+end;
+$$;
+
+revoke all on function app_private.claim_device_token(text, text) from public, anon;
+grant execute on function app_private.claim_device_token(text, text) to authenticated;
+
+create or replace function public.claim_device_token(p_token text, p_platform text)
+returns void language sql security invoker set search_path = '' as $$
+  select app_private.claim_device_token(p_token, p_platform);
+$$;
+
+revoke all on function public.claim_device_token(text, text) from public, anon;
+grant execute on function public.claim_device_token(text, text) to authenticated;
+
 -- 7. NOTIFICATIONS (populated exclusively by app_private triggers)
 create table public.notifications (
   id uuid primary key default gen_random_uuid(),
