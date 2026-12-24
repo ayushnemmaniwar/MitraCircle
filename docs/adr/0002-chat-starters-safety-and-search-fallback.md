@@ -22,7 +22,7 @@ superseded_by: null
 - **Date:** 2026-12-23
 - **Tags:** `chat`, `discovery`, `filters`, `safety`, `blocking`, `moderation`, `ui`, `prototype`
 - **PR:** [#1](https://github.com/ayushnemmaniwar/MitraCircle/pull/1) (`feat/chat-starters-and-safety`)
-- **Deciders:** Ayush Nemmaniwar, Contributors
+- **Deciders:** Anurag Pola
 
 ## Context
 

@@ -19,7 +19,7 @@ superseded_by: null
 - **Status:** Accepted
 - **Date:** 2026-12-24
 - **Tags:** `mobile`, `frontend`, `backend`, `privacy`, `auth`, `performance`
-- **Deciders:** Ayush Nemmaniwar, Contributors
+- **Deciders:** Anurag Pola
 
 ## Context
 

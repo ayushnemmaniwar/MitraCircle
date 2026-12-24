@@ -23,7 +23,7 @@ superseded_by: null
 - **Date:** 2026-12-23
 - **Tags:** `verification`, `auth`, `onboarding`, `profile`, `discovery`, `filters`, `safety`, `privacy`, `women-safety`
 - **PR:** [#3](https://github.com/ayushnemmaniwar/MitraCircle/pull/3) (`feat/verified-badge`)
-- **Deciders:** Ayush Nemmaniwar, Contributors
+- **Deciders:** Anurag Pola
 
 ## Context
 

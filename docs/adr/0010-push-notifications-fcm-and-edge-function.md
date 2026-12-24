@@ -23,7 +23,7 @@ superseded_by: null
 - **Status:** Accepted
 - **Date:** 2026-12-24
 - **Tags:** `notifications`, `backend`, `mobile`, `api`, `privacy`, `safety`, `blocking`, `connections`, `chat`, `performance`
-- **Deciders:** Ayush Nemmaniwar, Contributors
+- **Deciders:** Anurag Pola
 
 ## Context
 
