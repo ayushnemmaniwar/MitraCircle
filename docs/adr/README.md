@@ -14,6 +14,7 @@ This folder tracks important product, privacy, and technical decisions made for 
 | [0009](0009-email-password-and-google-auth-flow.md) | Email + Password and Google OAuth Auth Flow with Mandatory Onboarding Gate | Accepted | 2026-12-24 | `auth`, `onboarding`, `profile`, `verification`, `mobile`, `privacy`, `safety`, `ui` |
 | [0010](0010-push-notifications-fcm-and-edge-function.md) | Push Notifications via FCM HTTP v1, Supabase Triggers, and `send-push` Edge Function | Accepted | 2026-12-24 | `notifications`, `backend`, `mobile`, `api`, `privacy`, `safety`, `blocking`, `connections`, `chat`, `performance` |
 | [0011](0011-flutter-runners-lockfile-and-gitignore.md) | Track Flutter Runners and `pubspec.lock` While Ignoring Secrets and Local State | Accepted | 2026-12-24 | `mobile`, `frontend`, `backend`, `privacy`, `auth`, `performance` |
+| [0012](0012-disconnect-and-unblock-flows.md) | Quiet Disconnect Flow, Blocked Users List, and Minimal Unblock RPC | Accepted | 2026-12-24 | `connections`, `chat`, `blocking`, `privacy`, `safety`, `backend`, `api`, `ui` |
 
 ## Standard Tags
 

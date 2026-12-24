@@ -314,6 +314,52 @@ create policy "blocks_delete_own"
   to authenticated
   using (blocker_id = (select auth.uid()));
 
+-- Minimal RPC so users can see names/avatars of people they blocked in order to unblock them
+create or replace function app_private.get_my_blocked_users()
+returns table (
+  blocked_id uuid,
+  name text,
+  avatar_url text,
+  blocked_at timestamptz
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select
+    b.blocked_id,
+    coalesce(nullif(trim(p.name), ''), 'User') as name,
+    coalesce(p.avatar_url, '') as avatar_url,
+    b.created_at as blocked_at
+  from public.blocks b
+  left join public.profiles p on p.id = b.blocked_id
+  where (select auth.uid()) is not null
+    and b.blocker_id = (select auth.uid())
+  order by b.created_at desc;
+$$;
+
+revoke all on function app_private.get_my_blocked_users() from public, anon;
+grant execute on function app_private.get_my_blocked_users() to authenticated;
+
+create or replace function public.get_my_blocked_users()
+returns table (
+  blocked_id uuid,
+  name text,
+  avatar_url text,
+  blocked_at timestamptz
+)
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select * from app_private.get_my_blocked_users();
+$$;
+
+revoke all on function public.get_my_blocked_users() from public, anon;
+grant execute on function public.get_my_blocked_users() to authenticated;
+
 -- Connection requests RLS
 create policy "requests_select_participant"
   on public.connection_requests for select

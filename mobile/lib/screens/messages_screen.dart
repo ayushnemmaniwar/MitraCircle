@@ -201,6 +201,38 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                       profile: p,
                       onMessage: () {},
                     );
+                  } else if (v == 'disconnect') {
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (dCtx) => AlertDialog(
+                        title: Text('Disconnect from $firstName?'),
+                        content: Text(
+                          'Chat will close and messaging will stop until you reconnect. This does not block them.',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(dCtx).pop(false),
+                            child: Text('Cancel'),
+                          ),
+                          FilledButton(
+                            onPressed: () => Navigator.of(dCtx).pop(true),
+                            child: Text('Disconnect'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirmed != true || !context.mounted) return;
+                    final nav = Navigator.of(context);
+                    final messenger = ScaffoldMessenger.of(context);
+                    final err = await widget.store.disconnectUser(p.id);
+                    if (err != null) {
+                      messenger.showSnackBar(SnackBar(content: Text(err)));
+                      return;
+                    }
+                    nav.pop();
+                    messenger.showSnackBar(
+                      SnackBar(content: Text('Disconnected from $firstName.')),
+                    );
                   } else if (v == 'report') {
                     final messenger = ScaffoldMessenger.of(context);
                     await widget.store.reportUser(p.id);
@@ -219,6 +251,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                 },
                 itemBuilder: (_) => [
                   PopupMenuItem(value: 'profile', child: Text('View profile')),
+                  PopupMenuItem(value: 'disconnect', child: Text('Disconnect')),
                   PopupMenuItem(value: 'report', child: Text('Report person')),
                   PopupMenuItem(
                     value: 'block',

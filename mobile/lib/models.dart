@@ -257,6 +257,29 @@ class Conversation {
       );
 }
 
+class BlockedUser {
+  final String id;
+  final String name;
+  final String avatar;
+  final DateTime blockedAt;
+
+  const BlockedUser({
+    required this.id,
+    required this.name,
+    this.avatar = '',
+    required this.blockedAt,
+  });
+
+  factory BlockedUser.fromJson(Map<String, dynamic> json) => BlockedUser(
+        id: json['blocked_id'].toString(),
+        name: (json['name'] as String?) ?? 'User',
+        avatar: (json['avatar_url'] as String?) ?? '',
+        blockedAt: json['blocked_at'] != null
+            ? DateTime.parse(json['blocked_at'] as String)
+            : DateTime.now(),
+      );
+}
+
 class SearchFilters {
   final String query;
   final String city;

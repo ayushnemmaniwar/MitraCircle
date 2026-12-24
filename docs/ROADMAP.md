@@ -35,13 +35,14 @@ For *why* we made key product/tech decisions, see [`docs/adr/`](adr/README.md).
 - [x] Audience visibility controls (`Everyone`, `Same college only`, `Women only`)
 - [x] Option to hide company until connected
 - [x] Block & report menu inside chat (blocked users disappear from discovery, requests, and chat)
+- [x] Quiet Disconnect option (in Chat & Connected tab) + Blocked people list with Unblock (under Profile → Privacy)
 - [x] All privacy, verification, and anti-spam rules enforced in Postgres (RLS + triggers)
 
 ### Notifications, Branding & App Setup
 - [x] Free push notifications on Android (FCM) for new requests, accepted requests, and new messages — skips blocked users, taps open Chat / Circles
 - [x] Foreground notification banners + Android 13+ permission prompt + token cleanup on logout
-- [x] Custom **MitraCircle** M-orbit icon + proper `MitraCircle` app name on Android & Web (1024px master ready for iOS)
-- [x] Flutter Android/Web runners, locked dependencies, hardened `.gitignore`, CI checks, README, and ADRs (`0001`–`0011`)
+- [x] Custom **MitraCircle** M-orbit adaptive icon (full-bleed on Pixel/Android 8+) + proper `MitraCircle` app name on Android & Web (1024px master ready for iOS)
+- [x] Flutter Android/Web runners, locked dependencies, hardened `.gitignore`, CI checks, README, and ADRs (`0001`–`0012`)
 
 ---
 
@@ -54,11 +55,9 @@ For *why* we made key product/tech decisions, see [`docs/adr/`](adr/README.md).
   - [ ] Configure iOS deep link (`CFBundleURLTypes` for `io.mitracircle.app://login-callback/`) for email confirmation & Google Sign-In
   - [ ] Configure iOS push notifications (`GoogleService-Info.plist` + APNs key in Firebase)
   - [ ] Add **Sign in with Apple** (required on iOS alongside Google Sign-In)
-- [ ] **Real 2-person end-to-end testing on Android AND iOS** — full loop across two real accounts & both platforms (Sign up / Google login → Onboarding → Edit Profile → Discover & Filters → Request → Accept → Chat → Push while app is closed → Block / Report)
-- [ ] **Android launcher icon polish** — full-bleed adaptive icon on Pixel / Android 8+ (in PR #20)
+- [ ] **Real 2-person end-to-end testing on Android AND iOS** — full loop across two real accounts & both platforms (Sign up / Google login → Onboarding → Edit Profile → Discover & Filters → Request → Accept → Chat → Push while app is closed → Block / Unblock / Disconnect)
 - [ ] **Profile photo (avatar) upload** — let users pick/replace a photo in Edit Profile & Onboarding (Storage bucket is already live)
 - [ ] **Real-world chat reliability** — failed-send error/retry button instead of silently ignoring offline errors, plus lighter incremental Realtime message updates
-- [ ] **Blocked users list + Unblock** — let users review and unblock people from Profile
 
 ### Medium Priority (Trust & UX)
 - [ ] **In-app notifications inbox** — view past alerts and mark them read (`public.notifications` table is already live)
