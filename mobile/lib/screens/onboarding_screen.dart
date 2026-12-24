@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../data/app_store.dart';
 import '../data/mock_data.dart';
 import '../models.dart';
@@ -26,6 +27,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   late final TextEditingController _nameCtrl;
   late final TextEditingController _emailCtrl;
   late final TextEditingController _cityCtrl;
+  late final TextEditingController _pincodeCtrl;
   late final TextEditingController _collegeCtrl;
   late final TextEditingController _companyCtrl;
   late final TextEditingController _hometownCtrl;
@@ -50,6 +52,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
     _cityCtrl = TextEditingController(
       text: prefillFromAuth && me.city.isNotEmpty ? me.city : 'Hyderabad',
+    );
+    _pincodeCtrl = TextEditingController(
+      text: prefillFromAuth ? me.pincode : '',
     );
     _collegeCtrl = TextEditingController(
       text: prefillFromAuth ? me.college : '',
@@ -79,6 +84,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _nameCtrl.dispose();
     _emailCtrl.dispose();
     _cityCtrl.dispose();
+    _pincodeCtrl.dispose();
     _collegeCtrl.dispose();
     _companyCtrl.dispose();
     _hometownCtrl.dispose();
@@ -118,6 +124,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       return;
     }
 
+    final pincode = _pincodeCtrl.text.trim();
+    if (!isValidOptionalPincode(pincode)) {
+      setState(() => _error = 'Enter a valid 6-digit pincode or leave it blank.');
+      return;
+    }
+
     setState(() {
       _saving = true;
       _error = null;
@@ -138,6 +150,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       bio: widget.store.isSignedIn ? existing.bio : '',
       city: city,
       locality: _locality,
+      pincode: pincode,
       hometown: _hometownCtrl.text.trim(),
       school: widget.store.isSignedIn ? existing.school : '',
       college: _collegeCtrl.text.trim(),
@@ -360,6 +373,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               onChanged: (v) {
                 if (v != null) setState(() => _locality = v);
               },
+            ),
+            SizedBox(height: 12),
+            TextField(
+              controller: _pincodeCtrl,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              maxLength: 6,
+              decoration: InputDecoration(
+                labelText: 'Pincode (optional)',
+                hintText: '6-digit pincode',
+                helperText:
+                    'Used for same postal area matching; never shown to others.',
+              ),
             ),
             SizedBox(height: 12),
             TextField(

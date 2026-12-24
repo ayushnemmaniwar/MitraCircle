@@ -33,6 +33,7 @@ class Profile {
   final String bio;
   final String city;
   final String locality;
+  final String pincode; // Stored and loaded via private RPCs, not profile rows.
   final String hometown;
   final String discoveryRange; // 'Same area' | 'Nearby' | 'Whole city'
   final String school;
@@ -51,6 +52,7 @@ class Profile {
   final String verifiedBy; // 'College email' | 'Work email' | ''
   final WhoCanSee whoCanSee;
   final bool hideCompanyUntilConnected;
+  final bool samePostalArea; // Viewer-specific server matching result.
 
   const Profile({
     required this.id,
@@ -61,6 +63,7 @@ class Profile {
     this.bio = '',
     required this.city,
     this.locality = '',
+    this.pincode = '',
     this.hometown = '',
     this.discoveryRange = 'Nearby',
     this.school = '',
@@ -79,6 +82,7 @@ class Profile {
     this.verifiedBy = '',
     this.whoCanSee = WhoCanSee.everyone,
     this.hideCompanyUntilConnected = false,
+    this.samePostalArea = false,
   });
 
   Profile copyWith({
@@ -89,6 +93,7 @@ class Profile {
     String? bio,
     String? city,
     String? locality,
+    String? pincode,
     String? hometown,
     String? discoveryRange,
     String? school,
@@ -105,6 +110,7 @@ class Profile {
     String? verifiedBy,
     WhoCanSee? whoCanSee,
     bool? hideCompanyUntilConnected,
+    bool? samePostalArea,
   }) {
     return Profile(
       id: id,
@@ -115,6 +121,7 @@ class Profile {
       bio: bio ?? this.bio,
       city: city ?? this.city,
       locality: locality ?? this.locality,
+      pincode: pincode ?? this.pincode,
       hometown: hometown ?? this.hometown,
       discoveryRange: discoveryRange ?? this.discoveryRange,
       school: school ?? this.school,
@@ -134,6 +141,7 @@ class Profile {
       whoCanSee: whoCanSee ?? this.whoCanSee,
       hideCompanyUntilConnected:
           hideCompanyUntilConnected ?? this.hideCompanyUntilConnected,
+      samePostalArea: samePostalArea ?? this.samePostalArea,
     );
   }
 
@@ -284,7 +292,7 @@ class SearchFilters {
   final String query;
   final String city;
   final String locality;
-  final String areaBand; // '' | 'Same area' | 'Nearby' | 'Same city'
+  final String areaBand;
   final String college;
   final String company;
   final String hometown;

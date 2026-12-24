@@ -275,8 +275,12 @@ String _profileLocationLabel(
   required bool showLocationBandOnly,
 }) {
   if (showLocationBandOnly) {
-    return store.locationMatchingEnabled
+    final locationBand = store.locationMatchingEnabled
         ? store.locationBands[profile.id] ?? ''
+        : '';
+    if (locationBand.isNotEmpty) return locationBand;
+    return hasSamePostalArea(store.currentUser, profile)
+        ? 'Same postal area'
         : '';
   }
   return areaProximityLabel(

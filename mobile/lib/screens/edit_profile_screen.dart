@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../data/app_store.dart';
 import '../data/mock_data.dart';
 import '../models.dart';
 import '../theme.dart';
+import '../utils.dart';
 import '../widgets/avatar_picker.dart';
 import '../widgets/common.dart';
 
@@ -28,6 +30,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late final TextEditingController _bioCtrl;
   late final TextEditingController _cityCtrl;
   late final TextEditingController _localityCtrl;
+  late final TextEditingController _pincodeCtrl;
   late final TextEditingController _hometownCtrl;
   late final TextEditingController _schoolCtrl;
   late final TextEditingController _collegeCtrl;
@@ -52,6 +55,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _bioCtrl = TextEditingController(text: p.bio);
     _cityCtrl = TextEditingController(text: p.city);
     _localityCtrl = TextEditingController(text: p.locality);
+    _pincodeCtrl = TextEditingController(text: p.pincode);
     _hometownCtrl = TextEditingController(text: p.hometown);
     _schoolCtrl = TextEditingController(text: p.school);
     _collegeCtrl = TextEditingController(text: p.college);
@@ -71,6 +75,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _bioCtrl.dispose();
     _cityCtrl.dispose();
     _localityCtrl.dispose();
+    _pincodeCtrl.dispose();
     _hometownCtrl.dispose();
     _schoolCtrl.dispose();
     _collegeCtrl.dispose();
@@ -105,6 +110,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     if (_saving) return;
     final name = _nameCtrl.text.trim();
     final city = _cityCtrl.text.trim();
+    final pincode = _pincodeCtrl.text.trim();
     final bio = _bioCtrl.text.trim();
     final ageRaw = _ageCtrl.text.trim();
 
@@ -114,6 +120,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
     if (city.isEmpty) {
       setState(() => _error = 'Current city is required.');
+      return;
+    }
+    if (!isValidOptionalPincode(pincode)) {
+      setState(() => _error = 'Enter a valid 6-digit pincode or leave it blank.');
       return;
     }
     if (bio.length > 400) {
@@ -168,6 +178,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       bio: bio,
       city: city,
       locality: _localityCtrl.text.trim(),
+      pincode: pincode,
       hometown: _hometownCtrl.text.trim(),
       discoveryRange: existing.discoveryRange,
       school: _schoolCtrl.text.trim(),
@@ -380,6 +391,19 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     ),
                   )
                   .toList(),
+            ),
+          ),
+          SizedBox(height: 12),
+          TextField(
+            controller: _pincodeCtrl,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            maxLength: 6,
+            decoration: InputDecoration(
+              labelText: 'Pincode (optional)',
+              hintText: '6-digit pincode',
+              helperText:
+                  'Used for same postal area matching; never shown to others.',
             ),
           ),
           SizedBox(height: 12),

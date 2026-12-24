@@ -32,6 +32,9 @@ const _locationDistanceBands = {
   'Within 10 km',
 };
 
+bool isValidOptionalPincode(String value) =>
+    value.isEmpty || RegExp(r'^[1-9][0-9]{5}$').hasMatch(value);
+
 String locationBandForDistance(double distanceKm) {
   if (!distanceKm.isFinite || distanceKm < 0) return '';
   if (distanceKm <= 4) return 'Within 4 km';
@@ -80,10 +83,19 @@ int compareLocationPriority(
   final aDistance = sortValue(a);
   final bDistance = sortValue(b);
   if (aDistance != null && bDistance != null) {
-    return aDistance.compareTo(bDistance);
+    final byDistance = aDistance.compareTo(bDistance);
+    if (byDistance != 0) return byDistance;
+  } else if (aDistance != null) {
+    return -1;
+  } else if (bDistance != null) {
+    return 1;
   }
-  if (aDistance != null) return -1;
-  if (bDistance != null) return 1;
+
+  final aSamePostalArea = hasSamePostalArea(viewer, a);
+  final bSamePostalArea = hasSamePostalArea(viewer, b);
+  if (aSamePostalArea != bSamePostalArea) {
+    return aSamePostalArea ? -1 : 1;
+  }
 
   final aSameLocality = a.city == viewer.city &&
       a.locality.isNotEmpty &&
@@ -97,14 +109,25 @@ int compareLocationPriority(
   return 0;
 }
 
+bool hasSamePostalArea(Profile viewer, Profile other) {
+  if (other.samePostalArea) return true;
+  final viewerPincode = viewer.pincode.trim();
+  return viewerPincode.isNotEmpty &&
+      viewerPincode == other.pincode.trim() &&
+      viewer.city.trim().toLowerCase() == other.city.trim().toLowerCase();
+}
+
 String areaProximityLabel(
   Profile user,
   Profile other, {
   Map<String, String> locationBands = const {},
 }) {
-  if (other.city.isEmpty || other.city != user.city) return '';
+  if (other.city.trim().toLowerCase() != user.city.trim().toLowerCase()) {
+    return '';
+  }
   final locationBand = locationBands[other.id];
   if (locationBand != null) return locationBand;
+  if (hasSamePostalArea(user, other)) return 'Same postal area';
   if (other.internalProximityHint > 0) {
     return locationBandForDistance(other.internalProximityHint);
   }
@@ -123,9 +146,12 @@ bool isWithinDiscoveryRange(
 }) {
   final band = areaProximityLabel(user, other, locationBands: locationBands);
   return switch (user.discoveryRange) {
-    'Same area' => band == 'Within 4 km' || band == 'Same area',
+    'Same area' => band == 'Within 4 km' ||
+        band == 'Same area' ||
+        band == 'Same postal area',
     'Nearby' => _locationDistanceBands.contains(band) ||
         band == 'Same area' ||
+        band == 'Same postal area' ||
         band == 'Nearby',
     _ => band.isNotEmpty,
   };
@@ -230,6 +256,10 @@ List<Profile> filterProfiles({
       return false;
     }
     if (filters.areaBand.isNotEmpty) {
+      if (filters.areaBand == 'Same postal area' &&
+          !hasSamePostalArea(currentUser, p)) {
+        return false;
+      }
       final band = areaProximityLabel(
         currentUser,
         p,
@@ -237,11 +267,13 @@ List<Profile> filterProfiles({
       );
       if (filters.areaBand == 'Same area' &&
           band != 'Same area' &&
+          band != 'Same postal area' &&
           band != 'Within 4 km') {
         return false;
       }
       if (filters.areaBand == 'Nearby' &&
           band != 'Same area' &&
+          band != 'Same postal area' &&
           band != 'Nearby' &&
           !_locationDistanceBands.contains(band)) {
         return false;

@@ -61,6 +61,57 @@ void main() {
     expect(areaProximityLabel(baseUser, far), 'Within 10 km');
   });
 
+  test('pincode is optional but must use the six-digit Indian format', () {
+    expect(isValidOptionalPincode(''), true);
+    expect(isValidOptionalPincode('500084'), true);
+    expect(isValidOptionalPincode('050084'), false);
+    expect(isValidOptionalPincode('50008'), false);
+    expect(isValidOptionalPincode('5000a4'), false);
+  });
+
+  test('same postal area is private and can be filtered without GPS', () {
+    final viewer = baseUser.copyWith(pincode: '500084');
+    final profileWithMatchingPincode = Profile(
+      id: 'u4',
+      name: 'Meera',
+      email: 'm@co.com',
+      city: 'Hyderabad',
+      pincode: '500084',
+      joinedAt: DateTime(2026, 1, 2),
+    );
+    final samePostalArea = Profile(
+      id: 'u2',
+      name: 'Priya',
+      email: 'p@co.com',
+      city: 'Hyderabad',
+      locality: 'Madhapur',
+      samePostalArea: true,
+      joinedAt: DateTime(2026, 1, 2),
+    );
+    final otherArea = Profile(
+      id: 'u3',
+      name: 'Arjun',
+      email: 'a@co.com',
+      city: 'Hyderabad',
+      locality: 'Madhapur',
+      joinedAt: DateTime(2026, 1, 2),
+    );
+
+    expect(hasSamePostalArea(viewer, profileWithMatchingPincode), true);
+    expect(hasSamePostalArea(viewer, otherArea), false);
+    expect(areaProximityLabel(viewer, samePostalArea), 'Same postal area');
+    expect(
+      filterProfiles(
+        profiles: [otherArea, samePostalArea],
+        filters: const SearchFilters(areaBand: 'Same postal area'),
+        currentUser: viewer,
+        blockedIds: {},
+      ).map((profile) => profile.id),
+      ['u2'],
+    );
+    expect(viewer.toDbJson().containsKey('pincode'), false);
+  });
+
   test('location distances round up to 4, 7, and 10 km bands', () {
     expect(locationBandForDistance(0), 'Within 4 km');
     expect(locationBandForDistance(4), 'Within 4 km');

@@ -132,7 +132,13 @@ class _SearchScreenState extends State<SearchScreen> {
                       ? 'Area band'
                       : _filters.areaBand,
                   active: _filters.areaBand.isNotEmpty,
-                  options: ['', 'Same area', 'Nearby', 'Same city'],
+                  options: [
+                    '',
+                    'Same area',
+                    'Same postal area',
+                    'Nearby',
+                    'Same city',
+                  ],
                   emptyLabel: 'Any area',
                   onPick: (v) =>
                       setState(() => _filters = _filters.copyWith(areaBand: v)),
@@ -188,7 +194,7 @@ class _SearchScreenState extends State<SearchScreen> {
               SizedBox(width: 5),
               Expanded(
                 child: Text(
-                  'Only general area bands shown — never exact km or streets.',
+                  'Only coarse area matches shown — never exact pincode, km, or streets.',
                   style: TextStyle(fontSize: 11, color: MitraColors.muted),
                 ),
               ),
