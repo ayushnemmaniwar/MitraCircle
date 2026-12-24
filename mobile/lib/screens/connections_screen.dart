@@ -182,7 +182,7 @@ class ConnectionsScreen extends StatelessWidget {
                 SizedBox(height: 10),
                 Row(
                   children: [
-                    if (mode == 'connected')
+                    if (mode == 'connected') ...[
                       FilledButton.icon(
                         onPressed: () {
                           store.ensureConversation(profile.id);
@@ -190,7 +190,73 @@ class ConnectionsScreen extends StatelessWidget {
                         },
                         icon: Icon(Icons.chat_bubble_outline, size: 15),
                         label: Text('Message'),
-                      )
+                      ),
+                      Spacer(),
+                      PopupMenuButton<String>(
+                        tooltip: 'Connection options',
+                        onSelected: (v) async {
+                          if (v == 'disconnect') {
+                            final confirmed = await showDialog<bool>(
+                              context: context,
+                              builder: (dCtx) => AlertDialog(
+                                title: Text('Disconnect from ${profile.name}?'),
+                                content: Text(
+                                  'Chat will close and messaging will stop until you reconnect. This does not block them.',
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () =>
+                                        Navigator.of(dCtx).pop(false),
+                                    child: Text('Cancel'),
+                                  ),
+                                  FilledButton(
+                                    onPressed: () =>
+                                        Navigator.of(dCtx).pop(true),
+                                    child: Text('Disconnect'),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (confirmed != true) return;
+                            if (!context.mounted) return;
+                            final messenger = ScaffoldMessenger.of(context);
+                            final err =
+                                await store.disconnectUser(profile.id);
+                            messenger.showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  err ??
+                                      'Disconnected from ${profile.name}.',
+                                ),
+                              ),
+                            );
+                          } else if (v == 'block') {
+                            final messenger = ScaffoldMessenger.of(context);
+                            await store.blockUser(profile.id);
+                            messenger.showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  '${profile.name} has been blocked.',
+                                ),
+                              ),
+                            );
+                          }
+                        },
+                        itemBuilder: (_) => [
+                          PopupMenuItem(
+                            value: 'disconnect',
+                            child: Text('Disconnect'),
+                          ),
+                          PopupMenuItem(
+                            value: 'block',
+                            child: Text(
+                              'Block',
+                              style: TextStyle(color: MitraColors.danger),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ]
                     else if (mode == 'received') ...[
                       FilledButton.icon(
                         onPressed: () => store.updateRequestStatus(

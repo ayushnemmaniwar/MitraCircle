@@ -4,6 +4,7 @@ import '../models.dart';
 import '../theme.dart';
 import '../utils.dart';
 import '../widgets/common.dart';
+import 'blocked_users_screen.dart';
 import 'edit_profile_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -210,6 +211,32 @@ class ProfileScreen extends StatelessWidget {
                         );
                       }
                     },
+                  ),
+                  SizedBox(height: 8),
+                  Divider(color: MitraColors.line),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      Icons.block_outlined,
+                      size: 19,
+                      color: MitraColors.muted,
+                    ),
+                    title: Text(
+                      store.blockedIds.isEmpty
+                          ? 'Blocked people'
+                          : 'Blocked people (${store.blockedIds.length})',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(
+                      'Review or unblock people you have blocked',
+                      style: TextStyle(fontSize: 11.5, color: MitraColors.muted),
+                    ),
+                    trailing: Icon(Icons.chevron_right, color: MitraColors.subtle),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => BlockedUsersScreen(store: store),
+                      ),
+                    ),
                   ),
                 ],
               ),

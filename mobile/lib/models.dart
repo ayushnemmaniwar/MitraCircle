@@ -162,7 +162,7 @@ class Profile {
             .toList(),
         avatar: (json['avatar_url'] as String?) ?? '',
         joinedAt: json['joined_at'] != null
-            ? DateTime.parse(json['joined_at'] as String)
+            ? DateTime.parse(json['joined_at'] as String).toLocal()
             : DateTime.now(),
         visible: (json['visible'] as bool?) ?? true,
         verified: (json['verified'] as bool?) ?? false,
@@ -254,6 +254,29 @@ class Conversation {
         id: id,
         participantId: participantId,
         messages: messages ?? this.messages,
+      );
+}
+
+class BlockedUser {
+  final String id;
+  final String name;
+  final String avatar;
+  final DateTime blockedAt;
+
+  const BlockedUser({
+    required this.id,
+    required this.name,
+    this.avatar = '',
+    required this.blockedAt,
+  });
+
+  factory BlockedUser.fromJson(Map<String, dynamic> json) => BlockedUser(
+        id: json['blocked_id'].toString(),
+        name: (json['name'] as String?) ?? 'User',
+        avatar: (json['avatar_url'] as String?) ?? '',
+        blockedAt: json['blocked_at'] != null
+            ? DateTime.parse(json['blocked_at'] as String).toLocal()
+            : DateTime.now(),
       );
 }
 

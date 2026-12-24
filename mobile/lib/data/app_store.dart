@@ -17,6 +17,7 @@ class AppStore extends ChangeNotifier {
   List<ConnectionRequest> _requests = seedRequests();
   List<Conversation> _conversations = seedConversations();
   final Set<String> _blockedIds = {};
+  List<BlockedUser> _blockedUsers = [];
   RealtimeChannel? _realtimeChannel;
   StreamSubscription<AuthState>? _authSub;
   int _counter = 100;
@@ -67,6 +68,7 @@ class AppStore extends ChangeNotifier {
   List<Profile> get allUsers => List.unmodifiable(_users);
   List<ConnectionRequest> get requests => List.unmodifiable(_requests);
   Set<String> get blockedIds => Set.unmodifiable(_blockedIds);
+  List<BlockedUser> get blockedUsers => List.unmodifiable(_blockedUsers);
 
   List<Profile> get visibleUsers => _users
       .where((u) => canViewerSeeProfile(_currentUser, u, _blockedIds))
@@ -202,6 +204,7 @@ class AppStore extends ChangeNotifier {
     _conversations = [];
     _users = [];
     _blockedIds.clear();
+    _blockedUsers = [];
     notifyListeners();
   }
 
@@ -249,6 +252,7 @@ class AppStore extends ChangeNotifier {
       _blockedIds
         ..clear()
         ..addAll((blockRows as List).map((r) => (r as Map)['blocked_id'].toString()));
+      await _loadBlockedUsersFromRpc();
 
       final reqRows = await client
           .from('connection_requests')
@@ -264,7 +268,7 @@ class AppStore extends ChangeNotifier {
             (s) => s.name == r['status'],
             orElse: () => RequestStatus.pending,
           ),
-          createdAt: DateTime.parse(r['created_at'] as String),
+          createdAt: DateTime.parse(r['created_at'] as String).toLocal(),
           note: (r['note'] as String?) ?? '',
         );
       }).toList();
@@ -284,7 +288,7 @@ class AppStore extends ChangeNotifier {
                 id: m['id'].toString(),
                 senderId: sender,
                 text: (m['body'] as String?) ?? '',
-                sentAt: DateTime.parse(m['sent_at'] as String),
+                sentAt: DateTime.parse(m['sent_at'] as String).toLocal(),
               ),
             );
       }
@@ -344,7 +348,7 @@ class AppStore extends ChangeNotifier {
             fromId: _currentUser.id,
             toId: target.id,
             status: RequestStatus.pending,
-            createdAt: DateTime.parse(row['created_at'] as String),
+            createdAt: DateTime.parse(row['created_at'] as String).toLocal(),
             note: trimmed,
           ),
           ..._requests,
@@ -445,10 +449,78 @@ class AppStore extends ChangeNotifier {
     }
   }
 
+  Future<void> _loadBlockedUsersFromRpc() async {
+    if (!isSignedIn) return;
+    try {
+      final rows = await Supabase.instance.client.rpc('get_my_blocked_users');
+      _blockedUsers = (rows as List)
+          .map(
+            (r) => BlockedUser.fromJson(Map<String, dynamic>.from(r as Map)),
+          )
+          .toList();
+    } catch (e) {
+      debugPrint('Loading blocked users failed: $e');
+    }
+  }
+
+  Future<void> refreshBlockedUsers() async {
+    if (isSignedIn) {
+      await _loadBlockedUsersFromRpc();
+      notifyListeners();
+    }
+  }
+
+  Future<String?> disconnectUser(String otherUserId) async {
+    final matches = _requests.where(
+      (r) =>
+          r.status == RequestStatus.accepted &&
+          ((r.fromId == _currentUser.id && r.toId == otherUserId) ||
+              (r.toId == _currentUser.id && r.fromId == otherUserId)),
+    );
+    if (matches.isEmpty) return 'Connection not found.';
+    final ids = matches.map((r) => r.id).toList();
+
+    if (isSignedIn) {
+      try {
+        for (final reqId in ids) {
+          await Supabase.instance.client
+              .from('connection_requests')
+              .update({'status': RequestStatus.cancelled.name})
+              .eq('id', reqId);
+        }
+      } on PostgrestException catch (e) {
+        return e.message;
+      } catch (e) {
+        return 'Could not disconnect: $e';
+      }
+    }
+
+    _requests = _requests
+        .map((r) => ids.contains(r.id) ? r.copyWith(status: RequestStatus.cancelled) : r)
+        .toList();
+    _conversations =
+        _conversations.where((c) => c.participantId != otherUserId).toList();
+    notifyListeners();
+    return null;
+  }
+
   Future<void> blockUser(String userId) async {
+    final existing = findUser(userId);
     _blockedIds.add(userId);
+    if (!_blockedUsers.any((b) => b.id == userId)) {
+      _blockedUsers = [
+        BlockedUser(
+          id: userId,
+          name: existing?.name ?? 'User',
+          avatar: existing?.avatar ?? '',
+          blockedAt: DateTime.now(),
+        ),
+        ..._blockedUsers,
+      ];
+    }
     _requests = _requests.map((r) {
-      if (r.status == RequestStatus.pending &&
+      if ((r.status == RequestStatus.pending ||
+              r.status == RequestStatus.accepted) &&
           (r.fromId == userId || r.toId == userId)) {
         return r.copyWith(status: RequestStatus.rejected);
       }
@@ -462,10 +534,36 @@ class AppStore extends ChangeNotifier {
           'blocker_id': _currentUser.id,
           'blocked_id': userId,
         });
+        await _loadBlockedUsersFromRpc();
+        notifyListeners();
       } catch (e) {
         debugPrint('Supabase blockUser failed: $e');
       }
     }
+  }
+
+  Future<String?> unblockUser(String userId) async {
+    if (isSignedIn) {
+      try {
+        await Supabase.instance.client
+            .from('blocks')
+            .delete()
+            .eq('blocker_id', _currentUser.id)
+            .eq('blocked_id', userId);
+      } on PostgrestException catch (e) {
+        return e.message;
+      } catch (e) {
+        return 'Could not unblock user: $e';
+      }
+    }
+
+    _blockedIds.remove(userId);
+    _blockedUsers = _blockedUsers.where((b) => b.id != userId).toList();
+    notifyListeners();
+    if (isSignedIn) {
+      await refreshFromSupabase();
+    }
+    return null;
   }
 
   Future<void> reportUser(String userId, {String reason = 'Safety concern'}) async {
@@ -558,6 +656,7 @@ class AppStore extends ChangeNotifier {
     _requests = seedRequests();
     _conversations = seedConversations();
     _blockedIds.clear();
+    _blockedUsers = [];
     _needsOnboarding = false;
     notifyListeners();
   }

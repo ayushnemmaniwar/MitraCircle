@@ -187,13 +187,14 @@ int requestsSentToday(
   String userId, {
   DateTime? now,
 }) {
-  final ref = now ?? DateTime.now();
+  final ref = (now ?? DateTime.now()).toLocal();
   return requests.where((r) {
+    final created = r.createdAt.toLocal();
     return r.fromId == userId &&
         r.status != RequestStatus.cancelled &&
-        r.createdAt.year == ref.year &&
-        r.createdAt.month == ref.month &&
-        r.createdAt.day == ref.day;
+        created.year == ref.year &&
+        created.month == ref.month &&
+        created.day == ref.day;
   }).length;
 }
 
@@ -222,18 +223,19 @@ String initials(String name) {
 }
 
 String shortTime(DateTime date) {
-  final now = DateTime.now();
+  final local = date.toLocal();
+  final now = DateTime.now().toLocal();
   final sameDay =
-      date.year == now.year && date.month == now.month && date.day == now.day;
+      local.year == now.year && local.month == now.month && local.day == now.day;
   if (sameDay) {
-    final hour12 = date.hour % 12 == 0 ? 12 : date.hour % 12;
-    final min = date.minute.toString().padLeft(2, '0');
-    final suffix = date.hour >= 12 ? 'PM' : 'AM';
+    final hour12 = local.hour % 12 == 0 ? 12 : local.hour % 12;
+    final min = local.minute.toString().padLeft(2, '0');
+    final suffix = local.hour >= 12 ? 'PM' : 'AM';
     return '$hour12:$min $suffix';
   }
   const months = [
     'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
     'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
   ];
-  return '${months[date.month - 1]} ${date.day}';
+  return '${months[local.month - 1]} ${local.day}';
 }

@@ -187,4 +187,39 @@ void main() {
     expect(store.currentUser.name, 'Fresh User');
     expect(store.currentUser.city, 'Pune');
   });
+
+  test('AppStore disconnectUser, blockUser, and unblockUser work cleanly in demo mode', () async {
+    final store = AppStore(supabaseEnabled: false);
+    // p3 starts connected in seedRequests()
+    expect(store.isConnectedTo('p3'), true);
+
+    final discErr = await store.disconnectUser('p3');
+    expect(discErr, isNull);
+    expect(store.isConnectedTo('p3'), false);
+    expect(store.activeConversations.any((c) => c.participantId == 'p3'), false);
+
+    await store.blockUser('p6');
+    expect(store.blockedIds.contains('p6'), true);
+    expect(store.blockedUsers.any((b) => b.id == 'p6'), true);
+    expect(store.isConnectedTo('p6'), false);
+
+    final unbErr = await store.unblockUser('p6');
+    expect(unbErr, isNull);
+    expect(store.blockedIds.contains('p6'), false);
+    expect(store.blockedUsers.any((b) => b.id == 'p6'), false);
+    // Unblocking must NOT auto-restore the previous connection
+    expect(store.isConnectedTo('p6'), false);
+  });
+
+  test('shortTime converts UTC timestamps to device local time', () {
+    final localNow = DateTime.now();
+    final utcSameMoment = localNow.toUtc();
+    final expectedHour = localNow.hour % 12 == 0 ? 12 : localNow.hour % 12;
+    final expectedMin = localNow.minute.toString().padLeft(2, '0');
+    final expectedSuffix = localNow.hour >= 12 ? 'PM' : 'AM';
+    expect(
+      shortTime(utcSameMoment),
+      '$expectedHour:$expectedMin $expectedSuffix',
+    );
+  });
 }
