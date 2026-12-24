@@ -27,19 +27,15 @@ const _personalDomains = {
 }
 
 const _locationDistanceBands = {
-  'Within 2 km',
   'Within 4 km',
-  'Within 6 km',
-  'Within 8 km',
+  'Within 7 km',
   'Within 10 km',
 };
 
 String locationBandForDistance(double distanceKm) {
   if (!distanceKm.isFinite || distanceKm < 0) return '';
-  if (distanceKm <= 2) return 'Within 2 km';
   if (distanceKm <= 4) return 'Within 4 km';
-  if (distanceKm <= 6) return 'Within 6 km';
-  if (distanceKm <= 8) return 'Within 8 km';
+  if (distanceKm <= 7) return 'Within 7 km';
   if (distanceKm <= 10) return 'Within 10 km';
   return 'Same city';
 }
@@ -73,10 +69,9 @@ int compareLocationPriority(
       return profile.internalProximityHint;
     }
     return switch (locationBands[profile.id]) {
-      'Within 2 km' || 'Same area' => 2,
       'Within 4 km' => 4,
-      'Within 6 km' || 'Nearby' => 6,
-      'Within 8 km' => 8,
+      'Same area' => 2,
+      'Within 7 km' || 'Nearby' => 7,
       'Within 10 km' => 10,
       _ => null,
     };
@@ -128,11 +123,10 @@ bool isWithinDiscoveryRange(
 }) {
   final band = areaProximityLabel(user, other, locationBands: locationBands);
   return switch (user.discoveryRange) {
-    'Same area' => band == 'Within 2 km' || band == 'Same area',
-    'Nearby' =>
-      _locationDistanceBands.contains(band) ||
-          band == 'Same area' ||
-          band == 'Nearby',
+    'Same area' => band == 'Within 4 km' || band == 'Same area',
+    'Nearby' => _locationDistanceBands.contains(band) ||
+        band == 'Same area' ||
+        band == 'Nearby',
     _ => band.isNotEmpty,
   };
 }
@@ -243,7 +237,7 @@ List<Profile> filterProfiles({
       );
       if (filters.areaBand == 'Same area' &&
           band != 'Same area' &&
-          band != 'Within 2 km') {
+          band != 'Within 4 km') {
         return false;
       }
       if (filters.areaBand == 'Nearby' &&

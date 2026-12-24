@@ -34,14 +34,12 @@ This makes a limited exception to the earlier decision against storing coordinat
 2. When enabled, exact coordinates are stored only in `app_private.profile_locations`. The table has no direct client access; authenticated RPCs save/delete a user's own location and return rounded distance bands plus relative ordering, never coordinates or numeric distances.
 3. Matching is calculated server-side for visible, same-city profiles, respecting audience visibility and blocks. Both users must have opted in for a distance band; otherwise the app falls back to manually selected city/locality.
 4. Use these internal thresholds and user-facing labels:
-   - `Within 2 km`: up to 2 km
-   - `Within 4 km`: over 2 km and up to 4 km
-   - `Within 6 km`: over 4 km and up to 6 km
-   - `Within 8 km`: over 6 km and up to 8 km
-   - `Within 10 km`: over 8 km and up to 10 km
+   - `Within 4 km`: up to 4 km
+   - `Within 7 km`: over 4 km and up to 7 km
+   - `Within 10 km`: over 7 km and up to 10 km
    - Outside 10 km, fall back to locality/city matching.
 5. Users can explicitly update or disable location matching. Disabling it deletes the stored coordinates.
-6. The current profile's discovery-range preference filters Discover results. Search retains its explicit area filters.
+6. The `Same area` discovery range includes the first distance band (up to 4 km); `Nearby` includes all distance bands through 10 km. Search retains its explicit area filters.
 
 ## Consequences
 

@@ -746,10 +746,8 @@ as $$
   select
     nearby.id,
     case
-      when nearby.distance_km <= 2 then 'Within 2 km'
       when nearby.distance_km <= 4 then 'Within 4 km'
-      when nearby.distance_km <= 6 then 'Within 6 km'
-      when nearby.distance_km <= 8 then 'Within 8 km'
+      when nearby.distance_km <= 7 then 'Within 7 km'
       else 'Within 10 km'
     end,
     row_number() over (order by nearby.distance_km, nearby.id)::integer

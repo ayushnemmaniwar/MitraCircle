@@ -2,7 +2,7 @@
 
 Cross-platform Android, iOS, and web app built per **ADR 0007** (`Flutter + Supabase`) and incorporating all safety/UX decisions from ADRs `0001`–`0006`:
 
-- **No exact km distances:** opted-in nearby matches are ranked by distance and show rounded bands (`Within 2 km` through `Within 10 km`); other profiles use coarse locality labels.
+- **No exact km distances:** opted-in nearby matches are ranked by distance and show rounded bands (`Within 4 km`, `Within 7 km`, and `Within 10 km`); other profiles use coarse locality labels.
 - **Verification badges:** college/work email domain detection + `Verified profiles only` filter.
 - **Anti-spam requests:** short intro note required + one-tap starter chips.
 - **Privacy controls:** `Everyone` / `Same college only` / `Women only` visibility + `Hide company until connected`.

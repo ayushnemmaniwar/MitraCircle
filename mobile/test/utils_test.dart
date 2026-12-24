@@ -61,13 +61,12 @@ void main() {
     expect(areaProximityLabel(baseUser, far), 'Within 10 km');
   });
 
-  test('location distances round up to 2 km buckets through 10 km', () {
-    expect(locationBandForDistance(2), 'Within 2 km');
-    expect(locationBandForDistance(2.01), 'Within 4 km');
+  test('location distances round up to 4, 7, and 10 km bands', () {
+    expect(locationBandForDistance(0), 'Within 4 km');
     expect(locationBandForDistance(4), 'Within 4 km');
-    expect(locationBandForDistance(4.01), 'Within 6 km');
-    expect(locationBandForDistance(6.01), 'Within 8 km');
-    expect(locationBandForDistance(8.01), 'Within 10 km');
+    expect(locationBandForDistance(4.01), 'Within 7 km');
+    expect(locationBandForDistance(7), 'Within 7 km');
+    expect(locationBandForDistance(7.01), 'Within 10 km');
     expect(locationBandForDistance(10), 'Within 10 km');
     expect(locationBandForDistance(10.01), 'Same city');
     expect(locationBandForDistance(-1), '');
@@ -186,16 +185,26 @@ void main() {
       locality: 'Kondapur',
       joinedAt: DateTime(2026, 1, 2),
     );
-    const bands = {'u2': 'Nearby'};
+    const bands = {'u2': 'Within 4 km'};
 
     expect(
       areaProximityLabel(baseUser, sameLocality, locationBands: bands),
-      'Nearby',
+      'Within 4 km',
     );
     expect(
       filterProfiles(
         profiles: [sameLocality],
         filters: const SearchFilters(areaBand: 'Nearby'),
+        currentUser: baseUser,
+        blockedIds: {},
+        locationBands: bands,
+      ).map((p) => p.id).toList(),
+      ['u2'],
+    );
+    expect(
+      filterProfiles(
+        profiles: [sameLocality],
+        filters: const SearchFilters(areaBand: 'Same area'),
         currentUser: baseUser,
         blockedIds: {},
         locationBands: bands,
@@ -229,7 +238,11 @@ void main() {
       locality: 'Banjara Hills',
       joinedAt: DateTime(2026, 1, 2),
     );
-    const bands = {'u2': 'Same area', 'u3': 'Nearby', 'u4': 'Same city'};
+    const bands = {
+      'u2': 'Same area',
+      'u3': 'Within 7 km',
+      'u4': 'Same city',
+    };
 
     expect(
       isWithinDiscoveryRange(
@@ -252,6 +265,14 @@ void main() {
         baseUser.copyWith(discoveryRange: 'Nearby'),
         nearby,
         locationBands: bands,
+      ),
+      true,
+    );
+    expect(
+      isWithinDiscoveryRange(
+        baseUser.copyWith(discoveryRange: 'Same area'),
+        nearby,
+        locationBands: const {'u3': 'Within 4 km'},
       ),
       true,
     );
