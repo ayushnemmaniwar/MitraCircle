@@ -183,14 +183,12 @@ class PushService {
   Future<void> _saveToken(String userId, String token) async {
     _currentToken = token;
     try {
-      await Supabase.instance.client.from('device_tokens').upsert(
-        {
-          'user_id': userId,
-          'token': token,
-          'platform': _platformName,
-          'updated_at': DateTime.now().toUtc().toIso8601String(),
+      await Supabase.instance.client.rpc(
+        'claim_device_token',
+        params: {
+          'p_token': token,
+          'p_platform': _platformName,
         },
-        onConflict: 'token',
       );
       debugPrint('PushService: device token saved for $userId');
     } catch (e) {
@@ -201,17 +199,41 @@ class PushService {
   Future<void> unregisterCurrentToken() async {
     await _tokenSub?.cancel();
     _tokenSub = null;
-    final token = _currentToken;
-    _currentToken = null;
-    if (token == null || token.isEmpty) return;
+    if (!_isSupportedMobile) return;
 
-    try {
-      await Supabase.instance.client
-          .from('device_tokens')
-          .delete()
-          .eq('token', token);
-    } catch (e) {
-      debugPrint('Removing device token failed: $e');
+    await init();
+    final user = Supabase.instance.client.auth.currentUser;
+    String? token = _currentToken;
+    _currentToken = null;
+
+    if ((token == null || token.isEmpty) && _firebaseReady) {
+      try {
+        token = await FirebaseMessaging.instance.getToken();
+      } catch (e) {
+        debugPrint('Fetching device token for logout failed: $e');
+      }
+    }
+
+    if (token != null && token.isNotEmpty && user != null) {
+      try {
+        await Supabase.instance.client
+            .from('device_tokens')
+            .delete()
+            .eq('user_id', user.id)
+            .eq('token', token);
+        debugPrint('PushService: device token removed for ${user.id}');
+      } catch (e) {
+        debugPrint('Removing device token failed: $e');
+      }
+    }
+
+    // Rotate the local FCM token so any queued/in-flight push never lands after logout.
+    if (_firebaseReady) {
+      try {
+        await FirebaseMessaging.instance.deleteToken();
+      } catch (e) {
+        debugPrint('Deleting local FCM token failed: $e');
+      }
     }
   }
 
