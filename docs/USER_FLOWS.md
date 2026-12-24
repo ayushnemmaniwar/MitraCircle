@@ -13,6 +13,7 @@ A plain-English guide to every action, notification, and rule in the app — wri
 - **Complete a 2-step setup** (first time only) — enter your name, city, general area (no exact address), optional college/company/hometown, languages, up to 3 interests, and who can see your profile.
 - **Earn a Verified Badge (`✓`)** — automatically granted when you sign up with a confirmed **college** or **work** email (personal emails like Gmail can still join, just without the badge).
 - **Edit your profile** anytime from the **Profile** tab (name, age, gender, short bio, city, area, hometown, school, college, batch year, role, company, previous company, languages, and interests).
+- **Add, change, or remove a profile photo** — tap your photo on the **Profile** tab, inside **Edit Profile**, or during setup (gallery or camera; JPG, PNG, or WebP up to 2 MB).
 - **See profile completeness** as a progress bar on your Profile page.
 - **Log out** safely from the **Profile** tab (your phone stops receiving alerts for that account).
 

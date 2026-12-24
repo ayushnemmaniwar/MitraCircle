@@ -405,10 +405,12 @@ create policy "reports_insert_own"
   to authenticated
   with check (reporter_id = (select auth.uid()));
 
--- Storage bucket for avatars (public read, owner-only write including upsert)
-insert into storage.buckets (id, name, public)
-values ('avatars', 'avatars', true)
-on conflict (id) do nothing;
+-- Storage bucket for avatars (public read, 2 MB image limit, owner-only write including upsert)
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('avatars', 'avatars', true, 2097152, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do update
+  set file_size_limit = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
 
 create policy "avatars_public_read"
   on storage.objects for select

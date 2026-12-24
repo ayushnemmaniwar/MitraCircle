@@ -644,6 +644,70 @@ class AppStore extends ChangeNotifier {
     return null;
   }
 
+  Future<({String? url, String? error})> uploadAvatarBytes(
+    Uint8List bytes, {
+    required String ext,
+    required String contentType,
+  }) async {
+    if (!isSignedIn) {
+      return (url: null, error: 'Sign in first to upload a profile photo.');
+    }
+    final client = Supabase.instance.client;
+    final uid = client.auth.currentUser!.id;
+    final path = '$uid/avatar.$ext';
+    try {
+      await client.storage.from('avatars').uploadBinary(
+            path,
+            bytes,
+            fileOptions: FileOptions(
+              upsert: true,
+              contentType: contentType,
+              cacheControl: '3600',
+            ),
+          );
+      final publicUrl = client.storage.from('avatars').getPublicUrl(path);
+      final busted = '$publicUrl?v=${DateTime.now().millisecondsSinceEpoch}';
+      return (url: busted, error: null);
+    } on StorageException catch (e) {
+      return (url: null, error: e.message);
+    } catch (e) {
+      return (url: null, error: 'Could not upload photo: $e');
+    }
+  }
+
+  Future<String?> updateAvatar(
+    Uint8List bytes, {
+    required String ext,
+    required String contentType,
+  }) async {
+    final res = await uploadAvatarBytes(
+      bytes,
+      ext: ext,
+      contentType: contentType,
+    );
+    if (res.error != null || res.url == null) {
+      return res.error ?? 'Could not upload photo.';
+    }
+    return saveProfile(_currentUser.copyWith(avatar: res.url));
+  }
+
+  Future<String?> removeAvatar() async {
+    if (isSignedIn) {
+      final client = Supabase.instance.client;
+      final uid = client.auth.currentUser!.id;
+      try {
+        await client.storage.from('avatars').remove([
+          '$uid/avatar.jpg',
+          '$uid/avatar.png',
+          '$uid/avatar.webp',
+        ]);
+      } catch (_) {
+        // Best-effort storage cleanup; still clear profile URL.
+      }
+    }
+    return saveProfile(_currentUser.copyWith(avatar: ''));
+  }
+
   void registerUser(Profile newUser) {
     _currentUser = newUser;
     _users = [newUser, ..._users.where((u) => u.id != newUser.id)];

@@ -3,6 +3,7 @@ import '../data/app_store.dart';
 import '../data/mock_data.dart';
 import '../models.dart';
 import '../theme.dart';
+import '../widgets/avatar_picker.dart';
 import '../widgets/common.dart';
 
 class EditProfileScreen extends StatefulWidget {
@@ -37,6 +38,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late String _gender;
   late final Set<String> _languages;
   late final Set<String> _interests;
+  PickedAvatar? _pendingAvatar;
+  bool _removeAvatar = false;
   bool _saving = false;
   String? _error;
 
@@ -78,6 +81,26 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     super.dispose();
   }
 
+  Future<void> _pickPhoto() async {
+    final existingHasPhoto =
+        !_removeAvatar &&
+        (_pendingAvatar != null || widget.store.currentUser.avatar.isNotEmpty);
+    final result = await showAvatarPickerSheet(
+      context,
+      hasExistingPhoto: existingHasPhoto,
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      if (result.action == AvatarAction.remove) {
+        _pendingAvatar = null;
+        _removeAvatar = true;
+      } else if (result.image != null) {
+        _pendingAvatar = result.image;
+        _removeAvatar = false;
+      }
+    });
+  }
+
   Future<void> _save() async {
     if (_saving) return;
     final name = _nameCtrl.text.trim();
@@ -115,6 +138,26 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final existing = widget.store.currentUser;
 
+    String avatarUrl = _removeAvatar ? '' : existing.avatar;
+    if (_pendingAvatar != null && widget.store.isSignedIn) {
+      final uploaded = await widget.store.uploadAvatarBytes(
+        _pendingAvatar!.bytes,
+        ext: _pendingAvatar!.ext,
+        contentType: _pendingAvatar!.contentType,
+      );
+      if (uploaded.error != null || uploaded.url == null) {
+        if (!mounted) return;
+        setState(() {
+          _saving = false;
+          _error = uploaded.error ?? 'Could not upload photo.';
+        });
+        return;
+      }
+      avatarUrl = uploaded.url!;
+    } else if (_removeAvatar && widget.store.isSignedIn) {
+      await widget.store.removeAvatar();
+    }
+
     // Construct a fresh Profile so clearing optional fields (like age) persists as null/empty.
     final updated = Profile(
       id: existing.id,
@@ -135,7 +178,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       profession: _professionCtrl.text.trim(),
       languages: _languages.toList(),
       interests: _interests.toList(),
-      avatar: existing.avatar,
+      avatar: avatarUrl,
       joinedAt: existing.joinedAt,
       internalProximityHint: existing.internalProximityHint,
       visible: existing.visible,
@@ -183,16 +226,52 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               padding: EdgeInsets.all(14),
               child: Row(
                 children: [
+                  GestureDetector(
+                    onTap: _saving ? null : _pickPhoto,
+                    child: _pendingAvatar != null
+                        ? ClipOval(
+                            child: Image.memory(
+                              _pendingAvatar!.bytes,
+                              width: 58,
+                              height: 58,
+                              fit: BoxFit.cover,
+                            ),
+                          )
+                        : MitraAvatar(
+                            profile: _removeAvatar
+                                ? existing.copyWith(avatar: '')
+                                : existing,
+                            size: 58,
+                          ),
+                  ),
+                  SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        TextButton.icon(
+                          onPressed: _saving ? null : _pickPhoto,
+                          style: TextButton.styleFrom(
+                            padding: EdgeInsets.zero,
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          icon: Icon(Icons.camera_alt_outlined, size: 17),
+                          label: Text(
+                            _pendingAvatar != null ||
+                                    (!_removeAvatar &&
+                                        existing.avatar.isNotEmpty)
+                                ? 'Change photo'
+                                : 'Add profile photo',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        SizedBox(height: 4),
                         Text(
                           existing.email.isEmpty ? 'No email set' : existing.email,
                           style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: MitraColors.ink,
+                            fontSize: 12,
+                            color: MitraColors.muted,
                           ),
                         ),
                         SizedBox(height: 4),

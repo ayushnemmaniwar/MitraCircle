@@ -15,6 +15,7 @@ For *why* we made key product/tech decisions, see [`docs/adr/`](adr/README.md).
 - [x] Server-verified college & work email badges (`✓`) — cannot be spoofed
 - [x] Mandatory 2-step onboarding for brand-new users (saved to Supabase)
 - [x] Full Edit Profile screen (name, optional age, gender, bio, city, area, hometown, school, college, batch, role, company, previous company, languages, up to 3 interests)
+- [x] Profile photo (avatar) upload, camera capture, and remove (2 MB JPG/PNG/WebP limit, owner-only Storage policies)
 - [x] Log out cleanly from Profile
 
 ### Discovery & Matching
@@ -56,7 +57,6 @@ For *why* we made key product/tech decisions, see [`docs/adr/`](adr/README.md).
   - [ ] Configure iOS push notifications (`GoogleService-Info.plist` + APNs key in Firebase)
   - [ ] Add **Sign in with Apple** (required on iOS alongside Google Sign-In)
 - [ ] **Real 2-person end-to-end testing on Android AND iOS** — full loop across two real accounts & both platforms (Sign up / Google login → Onboarding → Edit Profile → Discover & Filters → Request → Accept → Chat → Push while app is closed → Block / Unblock / Disconnect)
-- [ ] **Profile photo (avatar) upload** — let users pick/replace a photo in Edit Profile & Onboarding (Storage bucket is already live)
 - [ ] **Real-world chat reliability** — failed-send error/retry button instead of silently ignoring offline errors, plus lighter incremental Realtime message updates
 
 ### Medium Priority (Trust & UX)
