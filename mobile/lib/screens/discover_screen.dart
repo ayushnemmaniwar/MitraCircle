@@ -6,6 +6,7 @@ import '../theme.dart';
 import '../utils.dart';
 import '../widgets/common.dart';
 import 'edit_profile_screen.dart';
+import 'orbit_prototype_screen.dart';
 
 class DiscoverScreen extends StatelessWidget {
   final AppStore store;
@@ -72,6 +73,18 @@ class DiscoverScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text('MitraCircle'),
         actions: [
+          IconButton(
+            tooltip: 'Open Orbit Lab prototype',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => OrbitPrototypeScreen(
+                  store: store,
+                  onOpenChat: onOpenChat,
+                ),
+              ),
+            ),
+            icon: Icon(Icons.blur_circular_rounded, color: MitraColors.violetDark),
+          ),
           Padding(
             padding: EdgeInsets.only(right: 14),
             child: Chip(
@@ -152,6 +165,99 @@ class DiscoverScreen extends StatelessWidget {
                     label: Text('Find your people'),
                   ),
                 ],
+              ),
+            ),
+            SizedBox(height: 12),
+            Material(
+              color: Color(0xFF1E193C),
+              borderRadius: BorderRadius.circular(16),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => OrbitPrototypeScreen(
+                      store: store,
+                      onOpenChat: onOpenChat,
+                    ),
+                  ),
+                ),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: LinearGradient(
+                            colors: [Color(0xFF8C7BFF), Color(0xFF4CE6B4)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                        ),
+                        child: Icon(
+                          Icons.blur_circular_rounded,
+                          color: Color(0xFF120F26),
+                          size: 22,
+                        ),
+                      ),
+                      SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Text(
+                                  'Try Orbit + Shake Receipt',
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                SizedBox(width: 6),
+                                Container(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Color(0xFF4CE6B4)
+                                        .withValues(alpha: 0.18),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    'LAB',
+                                    style: TextStyle(
+                                      fontSize: 8.5,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 0.8,
+                                      color: Color(0xFF4CE6B4),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              'Drag bubbles into yours or shake for a match ticket.',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: Color(0xFFC9C4DF),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        color: Color(0xFF4CE6B4),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
             if (completion < 70) ...[
