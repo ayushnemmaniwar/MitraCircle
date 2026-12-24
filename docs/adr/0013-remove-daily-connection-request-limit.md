@@ -19,7 +19,7 @@ superseded_by: null
 - **Status:** Accepted
 - **Date:** 2026-12-24
 - **Tags:** `connections`, `anti-spam`, `product-scope`, `backend`, `ui`, `safety`
-- **Deciders:** Ayush Nemmaniwar, Contributors
+- **Deciders:** Anurag Pola
 
 ## Context
 

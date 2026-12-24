@@ -23,7 +23,7 @@ superseded_by: null
 - **Status:** Accepted
 - **Date:** 2026-12-23
 - **Tags:** `backend`, `storage`, `auth`, `privacy`, `safety`, `verification`, `anti-spam`, `blocking`, `data-minimization`, `performance`
-- **Deciders:** Ayush Nemmaniwar, Contributors
+- **Deciders:** Anurag Pola
 
 ## Context
 

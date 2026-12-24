@@ -21,7 +21,7 @@ superseded_by: null
 - **Status:** Accepted
 - **Date:** 2026-12-24
 - **Tags:** `auth`, `onboarding`, `profile`, `verification`, `mobile`, `privacy`, `safety`, `ui`
-- **Deciders:** Ayush Nemmaniwar, Contributors
+- **Deciders:** Anurag Pola
 
 ## Context
 

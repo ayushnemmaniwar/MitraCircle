@@ -13,7 +13,7 @@ superseded_by: null
 - **Status:** Proposed | Accepted | Superseded by NNNN
 - **Date:** YYYY-MM-DD
 - **Tags:** `tag-one`, `tag-two`
-- **Deciders:** Ayush Nemmaniwar, Contributors
+- **Deciders:** <Name(s)>
 
 ## Context
 What problem, constraint, or user feedback prompted this decision?

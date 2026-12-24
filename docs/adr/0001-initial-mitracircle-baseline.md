@@ -31,7 +31,7 @@ superseded_by: null
 - **Date:** 2026-12-23
 - **Baseline Commit:** `5cda0f0` (`Build MitraCircle product prototype`, prior to follow-up safety/UX PRs)
 - **Tags:** `baseline`, `product-scope`, `frontend`, `prototype`, `storage`, `onboarding`, `profile`, `discovery`, `filters`, `connections`, `chat`, `privacy`, `safety`, `data-minimization`, `location`, `hyderabad`
-- **Deciders:** Ayush Nemmaniwar, Contributors
+- **Deciders:** Anurag Pola, Ayush Nemmaniwar
 
 ## Context
 

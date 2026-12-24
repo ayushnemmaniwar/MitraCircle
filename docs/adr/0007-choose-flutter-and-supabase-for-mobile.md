@@ -23,7 +23,7 @@ superseded_by: null
 - **Status:** Accepted
 - **Date:** 2026-12-23
 - **Tags:** `mobile`, `frontend`, `backend`, `storage`, `auth`, `api`, `filters`, `chat`, `verification`, `privacy`
-- **Deciders:** Ayush Nemmaniwar, Contributors
+- **Deciders:** Anurag Pola
 
 ## Context
 
