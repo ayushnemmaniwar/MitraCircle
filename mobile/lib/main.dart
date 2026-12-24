@@ -6,6 +6,7 @@ import 'theme.dart';
 
 const _supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const _supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+const _mockDataPreview = bool.fromEnvironment('MOCK_DATA_PREVIEW');
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,7 +21,10 @@ Future<void> main() async {
     );
   }
 
-  final store = AppStore(supabaseEnabled: hasSupabase);
+  final store = AppStore(
+    supabaseEnabled: hasSupabase,
+    mockDataPreview: _mockDataPreview,
+  );
   runApp(MitraCircleApp(store: store));
 }
 

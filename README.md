@@ -16,11 +16,12 @@ Built with **Flutter** and **Supabase** ([ADR 0007](docs/adr/0007-choose-flutter
 - **Chat** — 1:1 Realtime messaging restricted to mutually accepted, non-blocked connections, with starter prompts and an in-chat block/report menu.
 - **Email OTP Sign-In & First-Time Onboarding** — Passwordless 6-digit Email OTP login; first-time users are automatically guided through a 2-step onboarding flow persisted to Supabase.
 - **Profile & Edit Profile** — Full editable profile (basics, coarse locality, hometown, education, work, languages, interests), completeness tracker, and server-verified college/work email badges (`✓`).
-- **Privacy by Default** — No exact home/PG addresses, no GPS coordinates or km distances, and no religion field. Supports profile visibility controls (`Everyone`, `Same college only`, `Women only`) and hiding company until connected.
+- **Optional Location Matching** — Opt in to one-time location matching; Supabase stores coordinates privately, ranks opted-in profiles nearest-first within 10 km, and returns rounded 2 km bands only. No background tracking or exact distance shown.
+- **Privacy by Default** — No exact home/PG addresses or religion field. Supports profile visibility controls (`Everyone`, `Same college only`, `Women only`) and hiding company until connected.
 
 ## Tech Stack
 
-- **Mobile App:** Flutter (Dart `>=3.4.0 <4.0.0`) with `supabase_flutter`
+- **Mobile App:** Flutter (Dart `>=3.4.0 <4.0.0`) with `supabase_flutter` and `geolocator`
 - **Backend:** Supabase (Postgres 17, Auth Email OTP, Row-Level Security, Realtime, Storage)
 - **CI:** GitHub Actions (`flutter pub get`, `flutter analyze`, `flutter test`)
 
@@ -71,7 +72,7 @@ flutter run -d chrome --web-browser-flag="--window-size=430,900"
 
 ### 2. Run Against Live Supabase
 
-1. Create a Supabase project and apply [`supabase/schema.sql`](supabase/schema.sql) in the SQL Editor (or via Supabase migrations/MCP).
+1. Create a Supabase project and apply [`supabase/schema.sql`](supabase/schema.sql), then [`supabase/migrations/20261224110000_optional_location_matching.sql`](supabase/migrations/20261224110000_optional_location_matching.sql), in the SQL Editor (or via Supabase migrations/MCP).
 2. In **Authentication → Email Templates → Magic Link**, make sure `{{ .Token }}` is included so sign-in emails contain the **6-digit OTP code** expected by the app.
 3. Run the app with your project URL and **publishable** key (never pass a `service_role` or secret key to the client):
 
@@ -86,11 +87,12 @@ flutter run -d chrome --web-browser-flag="--window-size=430,900" \
 
 ## Database & Security Overview
 
-All rules are enforced in Postgres (not just in the Flutter UI) — see [`supabase/schema.sql`](supabase/schema.sql) and [ADR 0008](docs/adr/0008-supabase-schema-and-rls-security-design.md):
+All rules are enforced in Postgres (not just in the Flutter UI) — see [`supabase/schema.sql`](supabase/schema.sql), the [location migration](supabase/migrations/20261224110000_optional_location_matching.sql), and [ADR 0008](docs/adr/0008-supabase-schema-and-rls-security-design.md):
 
-- **5 RLS-locked tables:** `profiles`, `blocks`, `connection_requests`, `messages`, `reports`
+- **RLS-locked tables:** `profiles`, `blocks`, `connection_requests`, `messages`, `reports`, `device_tokens`, `notifications`, and private `app_private.profile_locations`.
 - **Safe read view:** `public.public_profiles` (`security_invoker = true`) masks `email` for other users and masks `company`/`previous_company` until connected when opted in.
-- **Private `app_private` schema:** keeps `SECURITY DEFINER` helpers and triggers off the Data API (`compute_profile_verification()`, non-recursive RLS helpers, notification triggers).
+- **Private `app_private` schema:** keeps `SECURITY DEFINER` helpers and triggers off the Data API (`compute_profile_verification()`, `enforce_daily_request_limit()`, non-recursive RLS helpers).
+- **Private location storage:** opted-in coordinates live only in `app_private.profile_locations`, with no direct client table access. Authenticated RPCs return coarse proximity bands only.
 - **Zero anonymous access:** `anon` privileges are revoked from all user tables and `public_profiles`.
 - **Storage & Realtime:** public-read `avatars` bucket with owner-folder-scoped upsert policies; Realtime enabled on `messages` and `connection_requests`.
 

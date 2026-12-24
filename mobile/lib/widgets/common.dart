@@ -100,7 +100,11 @@ class ProfileCard extends StatelessWidget {
     final pending = store.pendingRequestWith(profile.id);
     final outgoing = pending?.fromId == store.currentUser.id;
     final shared = sharedDetails(store.currentUser, profile);
-    final band = areaProximityLabel(store.currentUser, profile);
+    final band = areaProximityLabel(
+      store.currentUser,
+      profile,
+      locationBands: store.locationBands,
+    );
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -413,7 +417,11 @@ Future<void> showProfileDetailSheet(
   final connected = store.isConnectedTo(profile.id);
   final pending = store.pendingRequestWith(profile.id);
   final shared = sharedDetails(store.currentUser, profile);
-  final band = areaProximityLabel(store.currentUser, profile);
+  final band = areaProximityLabel(
+    store.currentUser,
+    profile,
+    locationBands: store.locationBands,
+  );
   final firstName = profile.name.split(' ').first;
 
   await showModalBottomSheet<void>(

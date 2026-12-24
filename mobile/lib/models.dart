@@ -45,7 +45,7 @@ class Profile {
   final List<String> interests;
   final String avatar;
   final DateTime joinedAt;
-  final double internalProximityHint; // Internal only — never shown as km in UI
+  final double internalProximityHint; // Demo-only distance; never serialized.
   final bool visible;
   final bool verified;
   final String verifiedBy; // 'College email' | 'Work email' | ''

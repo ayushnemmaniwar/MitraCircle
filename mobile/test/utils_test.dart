@@ -21,15 +21,21 @@ void main() {
     verifiedBy: 'Work email',
   );
 
-  test('detectVerification distinguishes college, work, and personal emails', () {
-    expect(detectVerification('a@bits-pilani.ac.in').verified, true);
-    expect(detectVerification('a@bits-pilani.ac.in').verifiedBy, 'College email');
-    expect(detectVerification('a@salesforce.com').verified, true);
-    expect(detectVerification('a@salesforce.com').verifiedBy, 'Work email');
-    expect(detectVerification('a@gmail.com').verified, false);
-  });
+  test(
+    'detectVerification distinguishes college, work, and personal emails',
+    () {
+      expect(detectVerification('a@bits-pilani.ac.in').verified, true);
+      expect(
+        detectVerification('a@bits-pilani.ac.in').verifiedBy,
+        'College email',
+      );
+      expect(detectVerification('a@salesforce.com').verified, true);
+      expect(detectVerification('a@salesforce.com').verifiedBy, 'Work email');
+      expect(detectVerification('a@gmail.com').verified, false);
+    },
+  );
 
-  test('areaProximityLabel returns plain area bands, never decimal km', () {
+  test('areaProximityLabel returns rounded distance bands', () {
     final sameArea = baseUser.copyWith(name: 'Rahul');
     final nearby = Profile(
       id: 'u2',
@@ -51,8 +57,212 @@ void main() {
     );
 
     expect(areaProximityLabel(baseUser, sameArea), 'Same area');
-    expect(areaProximityLabel(baseUser, nearby), 'Nearby');
-    expect(areaProximityLabel(baseUser, far), 'Same city');
+    expect(areaProximityLabel(baseUser, nearby), 'Within 4 km');
+    expect(areaProximityLabel(baseUser, far), 'Within 10 km');
+  });
+
+  test('location distances round up to 2 km buckets through 10 km', () {
+    expect(locationBandForDistance(2), 'Within 2 km');
+    expect(locationBandForDistance(2.01), 'Within 4 km');
+    expect(locationBandForDistance(4), 'Within 4 km');
+    expect(locationBandForDistance(4.01), 'Within 6 km');
+    expect(locationBandForDistance(6.01), 'Within 8 km');
+    expect(locationBandForDistance(8.01), 'Within 10 km');
+    expect(locationBandForDistance(10), 'Within 10 km');
+    expect(locationBandForDistance(10.01), 'Same city');
+    expect(locationBandForDistance(-1), '');
+  });
+
+  test('nearby includes distance matches through 10 km but not farther', () {
+    final withinTen = Profile(
+      id: 'u2',
+      name: 'Priya',
+      email: 'p@co.com',
+      city: 'Hyderabad',
+      locality: 'Gachibowli',
+      internalProximityHint: 9.8,
+      joinedAt: DateTime(2026, 1, 2),
+    );
+    final beyondTen = Profile(
+      id: 'u3',
+      name: 'Arjun',
+      email: 'a@co.com',
+      city: 'Hyderabad',
+      locality: 'Kondapur',
+      internalProximityHint: 10.1,
+      joinedAt: DateTime(2026, 1, 2),
+    );
+    final nearbyUser = baseUser.copyWith(discoveryRange: 'Nearby');
+
+    expect(isWithinDiscoveryRange(nearbyUser, withinTen), true);
+    expect(isWithinDiscoveryRange(nearbyUser, beyondTen), false);
+  });
+
+  test(
+    'location-enabled profiles sort nearest-first before locality fallback',
+    () {
+      final withinTwo = Profile(
+        id: 'u2',
+        name: 'Priya',
+        email: 'p@co.com',
+        city: 'Hyderabad',
+        locality: 'Gachibowli',
+        internalProximityHint: 1.2,
+        joinedAt: DateTime(2026, 1, 2),
+      );
+      final withinTen = Profile(
+        id: 'u3',
+        name: 'Arjun',
+        email: 'a@co.com',
+        city: 'Hyderabad',
+        locality: 'Madhapur',
+        internalProximityHint: 9.8,
+        joinedAt: DateTime(2026, 1, 2),
+      );
+      final sameLocality = Profile(
+        id: 'u4',
+        name: 'Meera',
+        email: 'm@co.com',
+        city: 'Hyderabad',
+        locality: 'Kondapur',
+        joinedAt: DateTime(2026, 1, 2),
+      );
+
+      final results = filterProfiles(
+        profiles: [sameLocality, withinTen, withinTwo],
+        filters: const SearchFilters(sort: SortMode.relevance),
+        currentUser: baseUser,
+        blockedIds: {},
+      );
+
+      expect(results.map((profile) => profile.id), ['u2', 'u3', 'u4']);
+    },
+  );
+
+  test('server distance order sorts exact matches within the same bucket', () {
+    final nearer = Profile(
+      id: 'u2',
+      name: 'Priya',
+      email: 'p@co.com',
+      city: 'Hyderabad',
+      locality: 'Gachibowli',
+      joinedAt: DateTime(2026, 1, 2),
+    );
+    final farther = Profile(
+      id: 'u3',
+      name: 'Arjun',
+      email: 'a@co.com',
+      city: 'Hyderabad',
+      locality: 'Madhapur',
+      joinedAt: DateTime(2026, 1, 2),
+    );
+    final localOnly = Profile(
+      id: 'u4',
+      name: 'Meera',
+      email: 'm@co.com',
+      city: 'Hyderabad',
+      locality: 'Kondapur',
+      joinedAt: DateTime(2026, 1, 2),
+    );
+
+    final results = filterProfiles(
+      profiles: [farther, localOnly, nearer],
+      filters: const SearchFilters(),
+      currentUser: baseUser,
+      blockedIds: {},
+      locationBands: const {'u2': 'Within 4 km', 'u3': 'Within 4 km'},
+      locationOrder: const {'u2': 1, 'u3': 2},
+    );
+
+    expect(results.map((profile) => profile.id), ['u2', 'u3', 'u4']);
+  });
+
+  test('server location bands override locality fallback in area filters', () {
+    final sameLocality = Profile(
+      id: 'u2',
+      name: 'Priya',
+      email: 'p@co.com',
+      city: 'Hyderabad',
+      locality: 'Kondapur',
+      joinedAt: DateTime(2026, 1, 2),
+    );
+    const bands = {'u2': 'Nearby'};
+
+    expect(
+      areaProximityLabel(baseUser, sameLocality, locationBands: bands),
+      'Nearby',
+    );
+    expect(
+      filterProfiles(
+        profiles: [sameLocality],
+        filters: const SearchFilters(areaBand: 'Nearby'),
+        currentUser: baseUser,
+        blockedIds: {},
+        locationBands: bands,
+      ).map((p) => p.id).toList(),
+      ['u2'],
+    );
+  });
+
+  test('discovery range applies same-area, nearby, and whole-city bands', () {
+    final sameArea = Profile(
+      id: 'u2',
+      name: 'Priya',
+      email: 'p@co.com',
+      city: 'Hyderabad',
+      locality: 'Kondapur',
+      joinedAt: DateTime(2026, 1, 2),
+    );
+    final nearby = Profile(
+      id: 'u3',
+      name: 'Arjun',
+      email: 'a@co.com',
+      city: 'Hyderabad',
+      locality: 'Gachibowli',
+      joinedAt: DateTime(2026, 1, 2),
+    );
+    final cityWide = Profile(
+      id: 'u4',
+      name: 'Meera',
+      email: 'm@co.com',
+      city: 'Hyderabad',
+      locality: 'Banjara Hills',
+      joinedAt: DateTime(2026, 1, 2),
+    );
+    const bands = {'u2': 'Same area', 'u3': 'Nearby', 'u4': 'Same city'};
+
+    expect(
+      isWithinDiscoveryRange(
+        baseUser.copyWith(discoveryRange: 'Same area'),
+        sameArea,
+        locationBands: bands,
+      ),
+      true,
+    );
+    expect(
+      isWithinDiscoveryRange(
+        baseUser.copyWith(discoveryRange: 'Same area'),
+        nearby,
+        locationBands: bands,
+      ),
+      false,
+    );
+    expect(
+      isWithinDiscoveryRange(
+        baseUser.copyWith(discoveryRange: 'Nearby'),
+        nearby,
+        locationBands: bands,
+      ),
+      true,
+    );
+    expect(
+      isWithinDiscoveryRange(
+        baseUser.copyWith(discoveryRange: 'Whole city'),
+        cityWide,
+        locationBands: bands,
+      ),
+      true,
+    );
   });
 
   test('canViewerSeeProfile enforces blocks, womenOnly, and sameCollege', () {
@@ -139,35 +349,38 @@ void main() {
     expect(restored.verifiedBy, 'Work email');
   });
 
-  test('AppStore saveProfile and completeOnboarding work cleanly in demo mode', () async {
-    final store = AppStore(supabaseEnabled: false);
-    expect(store.needsOnboarding, false);
+  test(
+    'AppStore saveProfile and completeOnboarding work cleanly in demo mode',
+    () async {
+      final store = AppStore(supabaseEnabled: false);
+      expect(store.needsOnboarding, false);
 
-    final updated = Profile(
-      id: store.currentUser.id,
-      name: 'Ayush Updated',
-      email: store.currentUser.email,
-      age: null,
-      bio: 'Updated bio',
-      city: 'Hyderabad',
-      locality: 'Gachibowli',
-      languages: ['English'],
-      interests: ['Technology'],
-      joinedAt: store.currentUser.joinedAt,
-    );
-    final saveErr = await store.saveProfile(updated);
-    expect(saveErr, isNull);
-    expect(store.currentUser.name, 'Ayush Updated');
-    expect(store.currentUser.bio, 'Updated bio');
-    expect(store.currentUser.age, isNull);
-    expect(store.currentUser.locality, 'Gachibowli');
+      final updated = Profile(
+        id: store.currentUser.id,
+        name: 'Ayush Updated',
+        email: store.currentUser.email,
+        age: null,
+        bio: 'Updated bio',
+        city: 'Hyderabad',
+        locality: 'Gachibowli',
+        languages: ['English'],
+        interests: ['Technology'],
+        joinedAt: store.currentUser.joinedAt,
+      );
+      final saveErr = await store.saveProfile(updated);
+      expect(saveErr, isNull);
+      expect(store.currentUser.name, 'Ayush Updated');
+      expect(store.currentUser.bio, 'Updated bio');
+      expect(store.currentUser.age, isNull);
+      expect(store.currentUser.locality, 'Gachibowli');
 
-    final onboarded = updated.copyWith(name: 'Fresh User', city: 'Pune');
-    final onboardErr = await store.completeOnboarding(onboarded);
-    expect(onboardErr, isNull);
-    expect(store.currentUser.name, 'Fresh User');
-    expect(store.currentUser.city, 'Pune');
-  });
+      final onboarded = updated.copyWith(name: 'Fresh User', city: 'Pune');
+      final onboardErr = await store.completeOnboarding(onboarded);
+      expect(onboardErr, isNull);
+      expect(store.currentUser.name, 'Fresh User');
+      expect(store.currentUser.city, 'Pune');
+    },
+  );
 
   test('AppStore disconnectUser, blockUser, and unblockUser work cleanly in demo mode', () async {
     final store = AppStore(supabaseEnabled: false);
@@ -177,7 +390,10 @@ void main() {
     final discErr = await store.disconnectUser('p3');
     expect(discErr, isNull);
     expect(store.isConnectedTo('p3'), false);
-    expect(store.activeConversations.any((c) => c.participantId == 'p3'), false);
+    expect(
+      store.activeConversations.any((c) => c.participantId == 'p3'),
+      false,
+    );
 
     await store.blockUser('p6');
     expect(store.blockedIds.contains('p6'), true);
@@ -207,6 +423,19 @@ void main() {
   test('profileCompletion counts avatar toward completeness score', () {
     final withoutPhoto = baseUser.copyWith(avatar: '');
     final withPhoto = baseUser.copyWith(avatar: 'https://example.com/a.jpg');
-    expect(profileCompletion(withPhoto), greaterThan(profileCompletion(withoutPhoto)));
+    expect(
+      profileCompletion(withPhoto),
+      greaterThan(profileCompletion(withoutPhoto)),
+    );
+  });
+
+  test('mock preview exposes seeded profiles without signing in', () {
+    final store = AppStore(supabaseEnabled: false, mockDataPreview: true);
+    expect(store.isMockDataPreview, true);
+    expect(store.isSignedIn, false);
+    expect(store.hasLoadedProfile, true);
+    expect(store.needsOnboarding, false);
+    expect(store.visibleUsers.length, greaterThan(1));
+    store.dispose();
   });
 }

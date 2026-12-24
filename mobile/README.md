@@ -1,11 +1,12 @@
-# MitraCircle Mobile (Flutter + Supabase)
+# MitraCircle (Flutter + Supabase)
 
-Cross-platform Android/iOS mobile app built per **ADR 0007** (`Flutter + Supabase`) and incorporating all safety/UX decisions from ADRs `0001`–`0006`:
+Cross-platform Android, iOS, and web app built per **ADR 0007** (`Flutter + Supabase`) and incorporating all safety/UX decisions from ADRs `0001`–`0006`:
 
-- **No exact km distances:** shows only plain area bands (`Same area`, `Nearby`, `Same city`).
+- **No exact km distances:** opted-in nearby matches are ranked by distance and show rounded bands (`Within 2 km` through `Within 10 km`); other profiles use coarse locality labels.
 - **Verification badges:** college/work email domain detection + `Verified profiles only` filter.
 - **Anti-spam requests:** short intro note required + one-tap starter chips.
 - **Privacy controls:** `Everyone` / `Same college only` / `Women only` visibility + `Hide company until connected`.
+- **Optional location matching:** one-time opt-in location updates; coordinates remain in a private Supabase schema and matching returns rounded distance bands plus ordering, never exact distances.
 - **Chat safety & starters:** 3 one-tap icebreaker chips + `Block` / `Report` menu inside chat.
 - **Empty-search fallback:** shows broader nearby suggestions when strict filters return `0` results.
 
@@ -13,16 +14,30 @@ Cross-platform Android/iOS mobile app built per **ADR 0007** (`Flutter + Supabas
 
 ```bash
 cd mobile
-# Generate native android/ and ios/ folders once (preserves lib/, test/, pubspec.yaml)
-flutter create --platforms=android,ios --project-name=mitracircle .
+# Generate the platform runners you need once (preserves lib/, test/, pubspec.yaml)
+flutter create --platforms=android,ios,web --project-name=mitracircle .
 flutter pub get
-flutter run
+flutter run -d chrome --dart-define=MOCK_DATA_PREVIEW=true
+```
+
+For an iPhone, run `flutter run -d <device-id> --dart-define=MOCK_DATA_PREVIEW=true`.
+Find the device ID with `flutter devices`. Do not pass Supabase credentials for this preview.
+
+This explicit preview flag opens seeded sample profiles without signing in or
+connecting to Supabase. Changes are temporary and reset when the app reloads.
+It does not change the real authentication flow. To enable real sign-up and
+login, provide both Supabase values when building:
+
+```bash
+flutter build web \
+  --dart-define=SUPABASE_URL=https://YOUR_PROJECT.supabase.co \
+  --dart-define=SUPABASE_ANON_KEY=YOUR_PUBLISHABLE_KEY
 ```
 
 ## Connect Supabase (Real Auth, Postgres, RLS & Realtime Chat)
 
 1. Create a free project on [supabase.com](https://supabase.com).
-2. Run [`../supabase/schema.sql`](../supabase/schema.sql) in the Supabase SQL Editor.
+2. Run [`../supabase/schema.sql`](../supabase/schema.sql), then [`../supabase/migrations/20261224110000_optional_location_matching.sql`](../supabase/migrations/20261224110000_optional_location_matching.sql), in the Supabase SQL Editor.
 3. Launch with your project credentials:
 
 ```bash
@@ -31,7 +46,10 @@ flutter run \
   --dart-define=SUPABASE_ANON_KEY=YOUR_ANON_KEY
 ```
 
-Without those flags, the app automatically runs in local **demo mode** with seeded Hyderabad/India mock profiles.
+Without Supabase credentials or `MOCK_DATA_PREVIEW=true`, the app shows the
+authentication screen and does not open the seeded profiles.
+
+Location matching is available on Android and web after applying the migration. Web geolocation requires browser permission and a secure context (localhost or HTTPS). iOS still needs its runner and `NSLocationWhenInUseUsageDescription` configured before location matching can be used there.
 
 ## Tests & Static Analysis
 

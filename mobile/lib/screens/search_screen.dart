@@ -40,29 +40,57 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     final users = widget.store.visibleUsers;
+    final locationBands = widget.store.locationBands;
+    final locationOrder = widget.store.locationOrder;
     final results = filterProfiles(
       profiles: widget.store.allUsers,
       filters: _filters,
       currentUser: widget.store.currentUser,
       blockedIds: widget.store.blockedIds,
+      locationBands: locationBands,
+      locationOrder: locationOrder,
     );
 
     final fallback = results.isEmpty
-        ? ([...users]
-              ..sort((a, b) => matchingScore(widget.store.currentUser, b)
-                  .compareTo(matchingScore(widget.store.currentUser, a))))
+        ? (users
+                .where(
+                  (u) => isWithinDiscoveryRange(
+                    widget.store.currentUser,
+                    u,
+                    locationBands: locationBands,
+                  ),
+                )
+                .toList()
+              ..sort((a, b) {
+                final byLocation = compareLocationPriority(
+                  a,
+                  b,
+                  widget.store.currentUser,
+                  locationBands: locationBands,
+                  locationOrder: locationOrder,
+                );
+                if (byLocation != 0) return byLocation;
+                return matchingScore(widget.store.currentUser, b)
+                    .compareTo(matchingScore(widget.store.currentUser, a));
+              }))
             .where((u) => _filters.city.isEmpty || u.city == _filters.city)
             .take(3)
             .toList()
         : <Profile>[];
 
     final cities = users.map((u) => u.city).toSet().toList()..sort();
-    final colleges =
-        users.map((u) => u.college).where((c) => c.isNotEmpty).toSet().toList()
-          ..sort();
-    final hometowns =
-        users.map((u) => u.hometown).where((c) => c.isNotEmpty).toSet().toList()
-          ..sort();
+    final colleges = users
+        .map((u) => u.college)
+        .where((c) => c.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
+    final hometowns = users
+        .map((u) => u.hometown)
+        .where((c) => c.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
 
     return Scaffold(
       appBar: AppBar(
@@ -84,7 +112,8 @@ class _SearchScreenState extends State<SearchScreen> {
               hintText: 'Search name, college, hometown, language...',
               prefixIcon: Icon(Icons.search, size: 19),
             ),
-            onChanged: (v) => setState(() => _filters = _filters.copyWith(query: v)),
+            onChanged: (v) =>
+                setState(() => _filters = _filters.copyWith(query: v)),
           ),
           SizedBox(height: 10),
           SingleChildScrollView(
@@ -94,12 +123,14 @@ class _SearchScreenState extends State<SearchScreen> {
                 FilterChip(
                   label: Text('Verified only'),
                   selected: _filters.verifiedOnly,
-                  onSelected: (v) =>
-                      setState(() => _filters = _filters.copyWith(verifiedOnly: v)),
+                  onSelected: (v) => setState(
+                      () => _filters = _filters.copyWith(verifiedOnly: v)),
                 ),
                 SizedBox(width: 8),
                 _pickerChip(
-                  label: _filters.areaBand.isEmpty ? 'Area band' : _filters.areaBand,
+                  label: _filters.areaBand.isEmpty
+                      ? 'Area band'
+                      : _filters.areaBand,
                   active: _filters.areaBand.isNotEmpty,
                   options: ['', 'Same area', 'Nearby', 'Same city'],
                   emptyLabel: 'Any area',
@@ -117,7 +148,8 @@ class _SearchScreenState extends State<SearchScreen> {
                 ),
                 SizedBox(width: 8),
                 _pickerChip(
-                  label: _filters.college.isEmpty ? 'College' : _filters.college,
+                  label:
+                      _filters.college.isEmpty ? 'College' : _filters.college,
                   active: _filters.college.isNotEmpty,
                   options: ['', ...colleges],
                   emptyLabel: 'Any college',
@@ -126,7 +158,9 @@ class _SearchScreenState extends State<SearchScreen> {
                 ),
                 SizedBox(width: 8),
                 _pickerChip(
-                  label: _filters.hometown.isEmpty ? 'Hometown' : _filters.hometown,
+                  label: _filters.hometown.isEmpty
+                      ? 'Hometown'
+                      : _filters.hometown,
                   active: _filters.hometown.isNotEmpty,
                   options: ['', ...hometowns],
                   emptyLabel: 'Any hometown',
@@ -135,7 +169,9 @@ class _SearchScreenState extends State<SearchScreen> {
                 ),
                 SizedBox(width: 8),
                 _pickerChip(
-                  label: _filters.language.isEmpty ? 'Language' : _filters.language,
+                  label: _filters.language.isEmpty
+                      ? 'Language'
+                      : _filters.language,
                   active: _filters.language.isNotEmpty,
                   options: ['', ...languageOptions],
                   emptyLabel: 'Any language',

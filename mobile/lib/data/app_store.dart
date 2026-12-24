@@ -1,17 +1,20 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../models.dart';
 import '../services/push_service.dart';
 import '../utils.dart';
 import 'mock_data.dart';
 
 /// Unified state store for MitraCircle.
-/// Runs immediately in local demo mode when SUPABASE_URL / SUPABASE_ANON_KEY
-/// are not supplied; wires live to Supabase Auth + Postgres + RLS + Realtime
-/// when configured and signed in.
+/// Holds seeded local data for preview mode and wires to Supabase when
+/// configured and signed in.
 class AppStore extends ChangeNotifier {
   final bool supabaseEnabled;
+  final bool mockDataPreview;
   Profile _currentUser = seedCurrentUser;
   List<Profile> _users = seedProfiles();
   List<ConnectionRequest> _requests = seedRequests();
@@ -24,8 +27,13 @@ class AppStore extends ChangeNotifier {
   bool _syncing = false;
   bool _needsOnboarding = false;
   bool _hasLoadedProfile = false;
+  bool _locationMatchingEnabled = false;
+  bool _locationMatchingBusy = false;
+  String? _locationMatchingError;
+  Map<String, String> _locationBands = {};
+  Map<String, int> _locationOrder = {};
 
-  AppStore({this.supabaseEnabled = false}) {
+  AppStore({this.supabaseEnabled = false, this.mockDataPreview = false}) {
     if (supabaseEnabled) {
       _authSub = Supabase.instance.client.auth.onAuthStateChange.listen((data) {
         if (data.session != null) {
@@ -37,6 +45,10 @@ class AppStore extends ChangeNotifier {
           _realtimeChannel = null;
           _needsOnboarding = false;
           _hasLoadedProfile = false;
+          _locationMatchingEnabled = false;
+          _locationMatchingError = null;
+          _locationBands.clear();
+          _locationOrder.clear();
           notifyListeners();
         }
       });
@@ -58,11 +70,20 @@ class AppStore extends ChangeNotifier {
   bool get isSignedIn =>
       supabaseEnabled && Supabase.instance.client.auth.currentUser != null;
 
+  bool get isMockDataPreview => mockDataPreview && !supabaseEnabled;
+
   bool get isSyncing => _syncing;
 
-  bool get hasLoadedProfile => _hasLoadedProfile;
+  bool get hasLoadedProfile => _hasLoadedProfile || isMockDataPreview;
 
-  bool get needsOnboarding => isSignedIn && _hasLoadedProfile && _needsOnboarding;
+  bool get needsOnboarding =>
+      isSignedIn && _hasLoadedProfile && _needsOnboarding;
+
+  bool get locationMatchingEnabled => _locationMatchingEnabled;
+  bool get locationMatchingBusy => _locationMatchingBusy;
+  String? get locationMatchingError => _locationMatchingError;
+  Map<String, String> get locationBands => Map.unmodifiable(_locationBands);
+  Map<String, int> get locationOrder => Map.unmodifiable(_locationOrder);
 
   Profile get currentUser => _currentUser;
   List<Profile> get allUsers => List.unmodifiable(_users);
@@ -75,16 +96,20 @@ class AppStore extends ChangeNotifier {
       .toList();
 
   int get incomingRequestCount => _requests
-      .where((r) =>
-          r.status == RequestStatus.pending &&
-          r.toId == _currentUser.id &&
-          !_blockedIds.contains(r.fromId))
+      .where(
+        (r) =>
+            r.status == RequestStatus.pending &&
+            r.toId == _currentUser.id &&
+            !_blockedIds.contains(r.fromId),
+      )
       .length;
 
   Set<String> get connectedIds => _requests
-      .where((r) =>
-          r.status == RequestStatus.accepted &&
-          (r.fromId == _currentUser.id || r.toId == _currentUser.id))
+      .where(
+        (r) =>
+            r.status == RequestStatus.accepted &&
+            (r.fromId == _currentUser.id || r.toId == _currentUser.id),
+      )
       .map((r) => r.fromId == _currentUser.id ? r.toId : r.fromId)
       .where((id) => !_blockedIds.contains(id))
       .toSet();
@@ -195,6 +220,10 @@ class AppStore extends ChangeNotifier {
     _realtimeChannel = null;
     _needsOnboarding = false;
     _hasLoadedProfile = false;
+    _locationMatchingEnabled = false;
+    _locationMatchingError = null;
+    _locationBands.clear();
+    _locationOrder.clear();
     await Supabase.instance.client.auth.signOut();
     _requests = [];
     _conversations = [];
@@ -247,7 +276,9 @@ class AppStore extends ChangeNotifier {
       final blockRows = await client.from('blocks').select('blocked_id');
       _blockedIds
         ..clear()
-        ..addAll((blockRows as List).map((r) => (r as Map)['blocked_id'].toString()));
+        ..addAll(
+          (blockRows as List).map((r) => (r as Map)['blocked_id'].toString()),
+        );
       await _loadBlockedUsersFromRpc();
 
       final reqRows = await client
@@ -279,7 +310,9 @@ class AppStore extends ChangeNotifier {
         final sender = m['sender_id'].toString();
         final recipient = m['recipient_id'].toString();
         final other = sender == uid ? recipient : sender;
-        grouped.putIfAbsent(other, () => []).add(
+        grouped
+            .putIfAbsent(other, () => [])
+            .add(
               ChatMessage(
                 id: m['id'].toString(),
                 senderId: sender,
@@ -289,14 +322,140 @@ class AppStore extends ChangeNotifier {
             );
       }
       _conversations = grouped.entries
-          .map((e) => Conversation(id: 'c-${e.key}', participantId: e.key, messages: e.value))
+          .map(
+            (e) => Conversation(
+              id: 'c-${e.key}',
+              participantId: e.key,
+              messages: e.value,
+            ),
+          )
           .toList();
+      await _refreshLocationMatchingData();
     } catch (e) {
       debugPrint('Supabase refresh failed: $e');
     } finally {
       _syncing = false;
       notifyListeners();
     }
+  }
+
+  Future<void> setLocationMatchingEnabled(bool enabled) async {
+    if (!supabaseEnabled || !isSignedIn) {
+      throw StateError('Sign in with Supabase to use location matching.');
+    }
+    if (_locationMatchingBusy) return;
+
+    _locationMatchingBusy = true;
+    _locationMatchingError = null;
+    notifyListeners();
+    try {
+      if (enabled) {
+        await _saveCurrentLocation();
+      } else {
+        await Supabase.instance.client.rpc('clear_my_location');
+        _locationMatchingEnabled = false;
+        _locationBands.clear();
+        _locationOrder.clear();
+      }
+    } finally {
+      _locationMatchingBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> refreshMyLocation() async {
+    if (!_locationMatchingEnabled) {
+      throw StateError(
+        'Turn on location matching before updating your location.',
+      );
+    }
+    if (_locationMatchingBusy) return;
+
+    _locationMatchingBusy = true;
+    _locationMatchingError = null;
+    notifyListeners();
+    try {
+      await _saveCurrentLocation();
+    } finally {
+      _locationMatchingBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _saveCurrentLocation() async {
+    if (!await Geolocator.isLocationServiceEnabled()) {
+      throw StateError('Turn on location services to enable nearby matching.');
+    }
+
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
+    if (permission == LocationPermission.denied) {
+      throw StateError('Location permission was denied.');
+    }
+    if (permission == LocationPermission.deniedForever) {
+      throw StateError(
+        'Location permission is blocked. Allow it in your device or browser settings.',
+      );
+    }
+
+    final position = await Geolocator.getCurrentPosition(
+      locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.high,
+        timeLimit: Duration(seconds: 20),
+      ),
+    );
+    await Supabase.instance.client.rpc(
+      'save_my_location',
+      params: {
+        'p_latitude': position.latitude,
+        'p_longitude': position.longitude,
+      },
+    );
+    _locationMatchingEnabled = true;
+    await _refreshLocationBands();
+  }
+
+  Future<void> _refreshLocationMatchingData() async {
+    try {
+      final enabled = await Supabase.instance.client.rpc(
+        'my_location_matching_enabled',
+      ) as bool?;
+      _locationMatchingEnabled = enabled ?? false;
+      if (_locationMatchingEnabled) {
+        await _refreshLocationBands();
+      } else {
+        _locationBands.clear();
+        _locationOrder.clear();
+      }
+      _locationMatchingError = null;
+    } catch (e) {
+      _locationMatchingEnabled = false;
+      _locationBands.clear();
+      _locationOrder.clear();
+      _locationMatchingError =
+          'Location matching is unavailable. Check the Supabase setup.';
+      debugPrint('Supabase location matching refresh failed: $e');
+    }
+  }
+
+  Future<void> _refreshLocationBands() async {
+    final rows =
+        await Supabase.instance.client.rpc('get_my_location_bands') as List;
+    final bands = <String, String>{};
+    final order = <String, int>{};
+    for (final raw in rows) {
+      final row = Map<String, dynamic>.from(raw as Map);
+      final profileId = row['profile_id'].toString();
+      bands[profileId] = row['proximity_band'] as String;
+      final distanceOrder = row['distance_order'];
+      if (distanceOrder is num) {
+        order[profileId] = distanceOrder.toInt();
+      }
+    }
+    _locationBands = bands;
+    _locationOrder = order;
   }
 
   void _subscribeRealtime() {
@@ -368,7 +527,10 @@ class AppStore extends ChangeNotifier {
     return null;
   }
 
-  Future<void> updateRequestStatus(String requestId, RequestStatus status) async {
+  Future<void> updateRequestStatus(
+    String requestId,
+    RequestStatus status,
+  ) async {
     ConnectionRequest? target;
     _requests = _requests.map((r) {
       if (r.id == requestId) {
@@ -447,9 +609,7 @@ class AppStore extends ChangeNotifier {
     try {
       final rows = await Supabase.instance.client.rpc('get_my_blocked_users');
       _blockedUsers = (rows as List)
-          .map(
-            (r) => BlockedUser.fromJson(Map<String, dynamic>.from(r as Map)),
-          )
+          .map((r) => BlockedUser.fromJson(Map<String, dynamic>.from(r as Map)))
           .toList();
     } catch (e) {
       debugPrint('Loading blocked users failed: $e');
@@ -489,10 +649,15 @@ class AppStore extends ChangeNotifier {
     }
 
     _requests = _requests
-        .map((r) => ids.contains(r.id) ? r.copyWith(status: RequestStatus.cancelled) : r)
+        .map(
+          (r) => ids.contains(r.id)
+              ? r.copyWith(status: RequestStatus.cancelled)
+              : r,
+        )
         .toList();
-    _conversations =
-        _conversations.where((c) => c.participantId != otherUserId).toList();
+    _conversations = _conversations
+        .where((c) => c.participantId != otherUserId)
+        .toList();
     notifyListeners();
     return null;
   }
@@ -559,7 +724,10 @@ class AppStore extends ChangeNotifier {
     return null;
   }
 
-  Future<void> reportUser(String userId, {String reason = 'Safety concern'}) async {
+  Future<void> reportUser(
+    String userId, {
+    String reason = 'Safety concern',
+  }) async {
     if (isSignedIn) {
       try {
         await Supabase.instance.client.from('reports').insert({
@@ -649,7 +817,9 @@ class AppStore extends ChangeNotifier {
     final uid = client.auth.currentUser!.id;
     final path = '$uid/avatar.$ext';
     try {
-      await client.storage.from('avatars').uploadBinary(
+      await client.storage
+          .from('avatars')
+          .uploadBinary(
             path,
             bytes,
             fileOptions: FileOptions(
