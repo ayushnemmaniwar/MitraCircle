@@ -39,7 +39,7 @@ This makes a limited exception to the earlier decision against storing coordinat
    - `Within 10 km`: over 7 km and up to 10 km
    - Outside 10 km, fall back to locality/city matching.
 5. Users can explicitly update or disable location matching. Disabling it deletes the stored coordinates.
-6. The `Same area` discovery range includes the first distance band (up to 4 km); `Nearby` includes all distance bands through 10 km. Search retains its explicit area filters.
+6. Discover currently lists all visible profiles, independent of distance range. When location matching is enabled, it ranks profiles with returned distance bands first and displays those bands; other profiles have no distance label. Distance filters can be added later. Search retains its explicit area filters.
 
 ## Consequences
 
