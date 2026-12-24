@@ -24,6 +24,7 @@ class _HomeShellState extends State<HomeShell> {
   String? _openChatUserId;
   bool _wasRequiredOnboarding = false;
   String? _locationPromptedForUserId;
+  int _handledAuthSessionGeneration = 0;
 
   @override
   void initState() {
@@ -60,6 +61,27 @@ class _HomeShellState extends State<HomeShell> {
 
       try {
         await widget.store.setLocationMatchingEnabled(true);
+      } catch (e) {
+        if (!mounted || !context.mounted) return;
+        final message = e.toString().replaceFirst('Bad state: ', '');
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$message You can change this in Profile.')),
+        );
+      }
+    });
+  }
+
+  void _requestLocationOnLogin(BuildContext context, String userId) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted ||
+          !context.mounted ||
+          !widget.store.isSignedIn ||
+          widget.store.currentUser.id != userId) {
+        return;
+      }
+
+      try {
+        await widget.store.requestLocationPermissionOnLogin();
       } catch (e) {
         if (!mounted || !context.mounted) return;
         final message = e.toString().replaceFirst('Bad state: ', '');
@@ -115,10 +137,22 @@ class _HomeShellState extends State<HomeShell> {
             !widget.store.locationMatchingEnabled &&
             _locationPromptedForUserId != widget.store.currentUser.id) {
           final userId = widget.store.currentUser.id;
+          _handledAuthSessionGeneration = widget.store.authSessionGeneration;
           _locationPromptedForUserId = userId;
           _requestLocationAfterOnboarding(context, userId);
         }
         _wasRequiredOnboarding = false;
+
+        if (widget.store.authSessionGeneration >
+            _handledAuthSessionGeneration) {
+          _handledAuthSessionGeneration = widget.store.authSessionGeneration;
+          final userId = widget.store.currentUser.id;
+          if (!widget.store.locationMatchingEnabled &&
+              _locationPromptedForUserId != userId) {
+            _locationPromptedForUserId = userId;
+            _requestLocationOnLogin(context, userId);
+          }
+        }
 
         final pendingCount = widget.store.incomingRequestCount;
 

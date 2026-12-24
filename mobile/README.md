@@ -6,7 +6,7 @@ Cross-platform Android, iOS, and web app built per **ADR 0007** (`Flutter + Supa
 - **Verification badges:** college/work email domain detection + `Verified profiles only` filter.
 - **Anti-spam requests:** short intro note required + one-tap starter chips.
 - **Privacy controls:** `Everyone` / `Same college only` / `Women only` visibility + `Hide company until connected`.
-- **Optional location matching:** request foreground location permission once after first-time profile setup; users can decline or change this later in Profile. Coordinates remain in a private Supabase schema and matching returns rounded distance bands plus ordering, never exact distances.
+- **Optional location matching:** request foreground location permission after first-time profile setup; on a later explicit login, retry the native request only if permission is still denied. Normal app launches do not prompt, and an existing OS grant does not override a Profile opt-out. Coordinates remain in a private Supabase schema and matching returns rounded distance bands plus ordering, never exact distances.
 - **Chat safety & starters:** 3 one-tap icebreaker chips + `Block` / `Report` menu inside chat.
 - **Empty-search fallback:** shows broader nearby suggestions when strict filters return `0` results.
 

@@ -30,7 +30,7 @@ This makes a limited exception to the earlier decision against storing coordinat
 
 ## Decision
 
-1. After first-time profile setup, request foreground location permission once. Location matching remains optional if the user declines, and can be changed later in Profile. There is no background tracking.
+1. After first-time profile setup, request foreground location permission. On a later explicit login, retry the native request only if permission is still denied; do not prompt on ordinary app startup or override a Profile opt-out when OS permission is already granted. Location matching remains optional and can be changed later in Profile. There is no background tracking.
 2. When enabled, exact coordinates are stored only in `app_private.profile_locations`. The table has no direct client access; authenticated RPCs save/delete a user's own location and return rounded distance bands plus relative ordering, never coordinates or numeric distances.
 3. Matching is calculated server-side for visible, same-city profiles, respecting audience visibility and blocks. Both users must have opted in for a distance band; otherwise the app falls back to manually selected city/locality.
 4. Use these internal thresholds and user-facing labels:

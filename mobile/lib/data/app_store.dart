@@ -29,6 +29,7 @@ class AppStore extends ChangeNotifier {
   bool _hasLoadedProfile = false;
   bool _locationMatchingEnabled = false;
   bool _locationMatchingBusy = false;
+  int _authSessionGeneration = 0;
   String? _locationMatchingError;
   Map<String, String> _locationBands = {};
   Map<String, int> _locationOrder = {};
@@ -36,6 +37,10 @@ class AppStore extends ChangeNotifier {
   AppStore({this.supabaseEnabled = false, this.mockDataPreview = false}) {
     if (supabaseEnabled) {
       _authSub = Supabase.instance.client.auth.onAuthStateChange.listen((data) {
+        if (data.event == AuthChangeEvent.signedIn) {
+          _authSessionGeneration++;
+          notifyListeners();
+        }
         if (data.session != null) {
           refreshFromSupabase();
           _subscribeRealtime();
@@ -81,6 +86,7 @@ class AppStore extends ChangeNotifier {
 
   bool get locationMatchingEnabled => _locationMatchingEnabled;
   bool get locationMatchingBusy => _locationMatchingBusy;
+  int get authSessionGeneration => _authSessionGeneration;
   String? get locationMatchingError => _locationMatchingError;
   Map<String, String> get locationBands => Map.unmodifiable(_locationBands);
   Map<String, int> get locationOrder => Map.unmodifiable(_locationOrder);
@@ -361,6 +367,24 @@ class AppStore extends ChangeNotifier {
       _locationMatchingBusy = false;
       notifyListeners();
     }
+  }
+
+  Future<void> requestLocationPermissionOnLogin() async {
+    if (!supabaseEnabled || !isSignedIn || _locationMatchingEnabled) return;
+
+    var permission = await Geolocator.checkPermission();
+    if (permission != LocationPermission.denied &&
+        permission != LocationPermission.unableToDetermine) {
+      return;
+    }
+
+    permission = await Geolocator.requestPermission();
+    if (permission == LocationPermission.denied ||
+        permission == LocationPermission.deniedForever) {
+      return;
+    }
+
+    await setLocationMatchingEnabled(true);
   }
 
   Future<void> refreshMyLocation() async {
