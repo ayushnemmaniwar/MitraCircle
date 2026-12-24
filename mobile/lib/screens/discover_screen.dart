@@ -23,50 +23,25 @@ class DiscoverScreen extends StatelessWidget {
     final me = store.currentUser;
     final firstName = me.name.split(' ').first;
     final completion = profileCompletion(me);
-    final locationBands = store.locationBands;
-    final locationOrder = store.locationOrder;
-    final users = store.visibleUsers
-        .where(
-          (u) => isWithinDiscoveryRange(me, u, locationBands: locationBands),
-        )
-        .toList();
-    final topMatches = [...users]
+    final locationMatchingEnabled = store.locationMatchingEnabled;
+    final locationBands =
+        locationMatchingEnabled ? store.locationBands : <String, String>{};
+    final locationOrder =
+        locationMatchingEnabled ? store.locationOrder : <String, int>{};
+    final profiles = store.visibleUsers.toList()
       ..sort((a, b) {
-        final byLocation = compareLocationPriority(
-          a,
-          b,
-          me,
-          locationBands: locationBands,
-          locationOrder: locationOrder,
-        );
-        if (byLocation != 0) return byLocation;
+        if (locationMatchingEnabled) {
+          final byLocation = compareLocationPriority(
+            a,
+            b,
+            me,
+            locationBands: locationBands,
+            locationOrder: locationOrder,
+          );
+          if (byLocation != 0) return byLocation;
+        }
         return matchingScore(me, b).compareTo(matchingScore(me, a));
       });
-    final nearbyMatches =
-        users
-            .where(
-              (u) => hasNearbyLocation(
-                u,
-                locationBands: locationBands,
-                locationOrder: locationOrder,
-              ),
-            )
-            .toList()
-          ..sort(
-            (a, b) => compareLocationPriority(
-              a,
-              b,
-              me,
-              locationBands: locationBands,
-              locationOrder: locationOrder,
-            ),
-          );
-    final sameCollege = users
-        .where((u) => me.college.isNotEmpty && u.college == me.college)
-        .toList();
-    final sameLang = users
-        .where((u) => u.languages.any(me.languages.contains))
-        .toList();
 
     return Scaffold(
       appBar: AppBar(
@@ -211,37 +186,11 @@ class DiscoverScreen extends StatelessWidget {
             SizedBox(height: 22),
             _SectionHeader(
               title: 'People you might click with',
-              subtitle: 'Matched by shared background & interests.',
+              subtitle:
+                  'All visible profiles. Distance appears only for opted-in nearby matches.',
               onSeeAll: onOpenSearch,
             ),
-            ...topMatches.take(4).map((p) => _cardWrap(context, p)),
-            if (nearbyMatches.isNotEmpty) ...[
-              SizedBox(height: 16),
-              _SectionHeader(
-                title: 'Nearby by distance',
-                subtitle: 'Location matches are ordered nearest first. Distances are rounded.',
-                onSeeAll: onOpenSearch,
-              ),
-              ...nearbyMatches.take(3).map((p) => _cardWrap(context, p)),
-            ],
-            if (sameCollege.isNotEmpty) ...[
-              SizedBox(height: 16),
-              _SectionHeader(
-                title: 'From ${me.college}',
-                subtitle: 'Familiar faces from your campus.',
-                onSeeAll: onOpenSearch,
-              ),
-              ...sameCollege.take(3).map((p) => _cardWrap(context, p)),
-            ],
-            if (sameLang.isNotEmpty) ...[
-              SizedBox(height: 16),
-              _SectionHeader(
-                title: 'A familiar hello',
-                subtitle: 'People who speak a language you share.',
-                onSeeAll: onOpenSearch,
-              ),
-              ...sameLang.take(3).map((p) => _cardWrap(context, p)),
-            ],
+            ...profiles.map((p) => _cardWrap(context, p)),
           ],
         ),
       ),
@@ -254,10 +203,12 @@ class DiscoverScreen extends StatelessWidget {
       child: ProfileCard(
         profile: p,
         store: store,
+        showLocationBandOnly: true,
         onOpen: () => showProfileDetailSheet(
           context,
           store: store,
           profile: p,
+          showLocationBandOnly: true,
           onMessage: () {
             store.ensureConversation(p.id);
             onOpenChat(p.id);

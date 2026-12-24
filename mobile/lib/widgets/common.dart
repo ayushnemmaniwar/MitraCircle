@@ -85,6 +85,7 @@ class ProfileCard extends StatelessWidget {
   final VoidCallback onOpen;
   final VoidCallback onConnect;
   final VoidCallback onMessage;
+  final bool showLocationBandOnly;
 
   const ProfileCard({
     required this.profile,
@@ -92,6 +93,7 @@ class ProfileCard extends StatelessWidget {
     required this.onOpen,
     required this.onConnect,
     required this.onMessage,
+    this.showLocationBandOnly = false,
   });
 
   @override
@@ -100,10 +102,10 @@ class ProfileCard extends StatelessWidget {
     final pending = store.pendingRequestWith(profile.id);
     final outgoing = pending?.fromId == store.currentUser.id;
     final shared = sharedDetails(store.currentUser, profile);
-    final band = areaProximityLabel(
-      store.currentUser,
+    final band = _profileLocationLabel(
+      store,
       profile,
-      locationBands: store.locationBands,
+      showLocationBandOnly: showLocationBandOnly,
     );
 
     return Card(
@@ -267,6 +269,23 @@ class ProfileCard extends StatelessWidget {
   }
 }
 
+String _profileLocationLabel(
+  AppStore store,
+  Profile profile, {
+  required bool showLocationBandOnly,
+}) {
+  if (showLocationBandOnly) {
+    return store.locationMatchingEnabled
+        ? store.locationBands[profile.id] ?? ''
+        : '';
+  }
+  return areaProximityLabel(
+    store.currentUser,
+    profile,
+    locationBands: store.locationBands,
+  );
+}
+
 Future<void> showIntroRequestSheet(
   BuildContext context, {
   required AppStore store,
@@ -413,14 +432,15 @@ Future<void> showProfileDetailSheet(
   required AppStore store,
   required Profile profile,
   required VoidCallback onMessage,
+  bool showLocationBandOnly = false,
 }) async {
   final connected = store.isConnectedTo(profile.id);
   final pending = store.pendingRequestWith(profile.id);
   final shared = sharedDetails(store.currentUser, profile);
-  final band = areaProximityLabel(
-    store.currentUser,
+  final band = _profileLocationLabel(
+    store,
     profile,
-    locationBands: store.locationBands,
+    showLocationBandOnly: showLocationBandOnly,
   );
   final firstName = profile.name.split(' ').first;
 

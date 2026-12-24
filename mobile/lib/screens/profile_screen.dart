@@ -316,7 +316,7 @@ class ProfileScreen extends StatelessWidget {
                     items: [
                       DropdownMenuItem(
                         value: 'Same area',
-                        child: Text('Same area (up to 2 km)'),
+                        child: Text('Same area (up to 4 km)'),
                       ),
                       DropdownMenuItem(
                         value: 'Nearby',
