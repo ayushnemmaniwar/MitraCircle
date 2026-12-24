@@ -50,10 +50,10 @@ For *why* we made key product/tech decisions, see [`docs/adr/`](adr/README.md).
 
 ### High Priority
 - [ ] **Make app fully compatible with iOS** *(alongside Android)*:
-  - [ ] Generate `mobile/ios/` on a Mac with Xcode (`flutter create --platforms=ios .`)
-  - [ ] Apply 1024px **MitraCircle** icon (`mobile/assets/icon/mitracircle_icon.png`) and set display name to `MitraCircle`
-  - [ ] Configure iOS deep link (`CFBundleURLTypes` for `io.mitracircle.app://login-callback/`) for email confirmation & Google Sign-In
-  - [ ] Configure iOS push notifications (`GoogleService-Info.plist` + APNs key in Firebase)
+  - [x] Generate `mobile/ios/` on a Mac with Xcode (`flutter create --platforms=ios .`)
+  - [x] Apply 1024px **MitraCircle** icon (`mobile/assets/icon/mitracircle_icon.png`) and set display name to `MitraCircle`
+  - [x] Configure iOS deep link (`CFBundleURLTypes` for `io.mitracircle.app://login-callback/`) for email confirmation & Google Sign-In
+  - [ ] Configure iOS push notifications (`GoogleService-Info.plist` + APNs key in Firebase) *(deferred — requires paid Apple Developer Program; see below)*
   - [ ] Add **Sign in with Apple** (required on iOS alongside Google Sign-In)
 - [ ] **Real 2-person end-to-end testing on Android AND iOS** — full loop across two real accounts & both platforms (Sign up / Google login → Onboarding → Edit Profile → Discover & Filters → Request → Accept → Chat → Push while app is closed → Block / Unblock / Disconnect)
 - [ ] **Profile photo (avatar) upload** — let users pick/replace a photo in Edit Profile & Onboarding (Storage bucket is already live)
@@ -88,6 +88,7 @@ For *why* we made key product/tech decisions, see [`docs/adr/`](adr/README.md).
 
 ## Not Doing Right Now (Explicitly Deferred)
 
+- [ ] **iOS push notifications (APNs)** — deferred until enrolling in the paid Apple Developer Program ($99/year); the current free Apple Personal Team provisioning profile does not allow the `aps-environment` / Push Notifications capability or generating an APNs `.p8` key. When ready: add `GoogleService-Info.plist` to `mobile/ios/Runner/`, upload the `.p8` key in Firebase Cloud Messaging, enable Push Notifications + Background Modes (`remote-notification`) in Xcode, add an `apns` block to `supabase/functions/send-push/index.ts` (and redeploy), and verify `getAPNSToken()` readiness before `getToken()` in `mobile/lib/services/push_service.dart`.
 - [ ] **Weekend Circle / team-run events** — deferred until core 1:1 discovery & connection loop is validated with real users
 - [ ] **Phone / SMS OTP login** — skipped (requires paid Twilio/SMS provider)
 - [ ] **Exact distance / map view** — intentionally excluded for safety & privacy
