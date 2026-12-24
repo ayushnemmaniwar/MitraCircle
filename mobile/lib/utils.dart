@@ -1,7 +1,5 @@
 import 'models.dart';
 
-const int dailyRequestLimit = 3;
-
 const _personalDomains = {
   'gmail.com',
   'yahoo.com',
@@ -180,22 +178,6 @@ List<Profile> filterProfiles({
           matchingScore(currentUser, b).compareTo(matchingScore(currentUser, a)));
   }
   return results;
-}
-
-int requestsSentToday(
-  List<ConnectionRequest> requests,
-  String userId, {
-  DateTime? now,
-}) {
-  final ref = (now ?? DateTime.now()).toLocal();
-  return requests.where((r) {
-    final created = r.createdAt.toLocal();
-    return r.fromId == userId &&
-        r.status != RequestStatus.cancelled &&
-        created.year == ref.year &&
-        created.month == ref.month &&
-        created.day == ref.day;
-  }).length;
 }
 
 int profileCompletion(Profile p) {

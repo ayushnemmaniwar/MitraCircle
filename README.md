@@ -12,7 +12,7 @@ Built with **Flutter** and **Supabase** ([ADR 0007](docs/adr/0007-choose-flutter
 
 - **Discover** — Personalized city welcome and grouped matches (*People you might click with*, *Same area*, *Same college*, *Same language*).
 - **Search & Filters** — Keyword search plus filters for `Verified only`, area band (`Same area` / `Nearby` / `Same city`), city, college, hometown, language, and interest, with helpful fallback suggestions when results are empty.
-- **Circles (Connections)** — Send connection requests with a required short intro note (`8–200` chars) and a server-enforced **3 requests/day** anti-spam cap.
+- **Circles (Connections)** — Send connection requests with a required short intro note (`8–200` chars).
 - **Chat** — 1:1 Realtime messaging restricted to mutually accepted, non-blocked connections, with starter prompts and an in-chat block/report menu.
 - **Email OTP Sign-In & First-Time Onboarding** — Passwordless 6-digit Email OTP login; first-time users are automatically guided through a 2-step onboarding flow persisted to Supabase.
 - **Profile & Edit Profile** — Full editable profile (basics, coarse locality, hometown, education, work, languages, interests), completeness tracker, and server-verified college/work email badges (`✓`).
@@ -90,7 +90,7 @@ All rules are enforced in Postgres (not just in the Flutter UI) — see [`supaba
 
 - **5 RLS-locked tables:** `profiles`, `blocks`, `connection_requests`, `messages`, `reports`
 - **Safe read view:** `public.public_profiles` (`security_invoker = true`) masks `email` for other users and masks `company`/`previous_company` until connected when opted in.
-- **Private `app_private` schema:** keeps `SECURITY DEFINER` helpers and triggers off the Data API (`compute_profile_verification()`, `enforce_daily_request_limit()`, non-recursive RLS helpers).
+- **Private `app_private` schema:** keeps `SECURITY DEFINER` helpers and triggers off the Data API (`compute_profile_verification()`, non-recursive RLS helpers, notification triggers).
 - **Zero anonymous access:** `anon` privileges are revoked from all user tables and `public_profiles`.
 - **Storage & Realtime:** public-read `avatars` bucket with owner-folder-scoped upsert policies; Realtime enabled on `messages` and `connection_requests`.
 

@@ -41,32 +41,14 @@ class ConnectionsScreen extends StatelessWidget {
         appBar: AppBar(
           title: Text('Connections'),
           bottom: PreferredSize(
-            preferredSize: Size.fromHeight(62),
-            child: Column(
-              children: [
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 16),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      '${store.requestsLeftToday} of $dailyRequestLimit intro requests left today',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: MitraColors.violetDark,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-                TabBar(
-                  labelColor: MitraColors.violetDark,
-                  indicatorColor: MitraColors.violet,
-                  tabs: [
-                    Tab(text: 'Connected (${accepted.length})'),
-                    Tab(text: 'Received (${received.length})'),
-                    Tab(text: 'Sent (${sent.length})'),
-                  ],
-                ),
+            preferredSize: Size.fromHeight(48),
+            child: TabBar(
+              labelColor: MitraColors.violetDark,
+              indicatorColor: MitraColors.violet,
+              tabs: [
+                Tab(text: 'Connected (${accepted.length})'),
+                Tab(text: 'Received (${received.length})'),
+                Tab(text: 'Sent (${sent.length})'),
               ],
             ),
           ),
