@@ -210,4 +210,16 @@ void main() {
     // Unblocking must NOT auto-restore the previous connection
     expect(store.isConnectedTo('p6'), false);
   });
+
+  test('shortTime converts UTC timestamps to device local time', () {
+    final localNow = DateTime.now();
+    final utcSameMoment = localNow.toUtc();
+    final expectedHour = localNow.hour % 12 == 0 ? 12 : localNow.hour % 12;
+    final expectedMin = localNow.minute.toString().padLeft(2, '0');
+    final expectedSuffix = localNow.hour >= 12 ? 'PM' : 'AM';
+    expect(
+      shortTime(utcSameMoment),
+      '$expectedHour:$expectedMin $expectedSuffix',
+    );
+  });
 }

@@ -268,7 +268,7 @@ class AppStore extends ChangeNotifier {
             (s) => s.name == r['status'],
             orElse: () => RequestStatus.pending,
           ),
-          createdAt: DateTime.parse(r['created_at'] as String),
+          createdAt: DateTime.parse(r['created_at'] as String).toLocal(),
           note: (r['note'] as String?) ?? '',
         );
       }).toList();
@@ -288,7 +288,7 @@ class AppStore extends ChangeNotifier {
                 id: m['id'].toString(),
                 senderId: sender,
                 text: (m['body'] as String?) ?? '',
-                sentAt: DateTime.parse(m['sent_at'] as String),
+                sentAt: DateTime.parse(m['sent_at'] as String).toLocal(),
               ),
             );
       }
@@ -348,7 +348,7 @@ class AppStore extends ChangeNotifier {
             fromId: _currentUser.id,
             toId: target.id,
             status: RequestStatus.pending,
-            createdAt: DateTime.parse(row['created_at'] as String),
+            createdAt: DateTime.parse(row['created_at'] as String).toLocal(),
             note: trimmed,
           ),
           ..._requests,
