@@ -49,9 +49,12 @@ class DiscoverScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(16, 8, 16, 24),
-        children: [
+      body: RefreshIndicator(
+        onRefresh: () => store.refreshFromSupabase(),
+        child: ListView(
+          physics: AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(16, 8, 16, 24),
+          children: [
           Container(
             padding: EdgeInsets.all(20),
             decoration: BoxDecoration(
@@ -190,6 +193,7 @@ class DiscoverScreen extends StatelessWidget {
             ...sameLang.take(3).map((p) => _cardWrap(context, p)),
           ],
         ],
+        ),
       ),
     );
   }

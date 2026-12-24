@@ -72,9 +72,12 @@ class _SearchScreenState extends State<SearchScreen> {
             TextButton(onPressed: _clear, child: Text('Clear')),
         ],
       ),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(16, 6, 16, 24),
-        children: [
+      body: RefreshIndicator(
+        onRefresh: () => widget.store.refreshFromSupabase(),
+        child: ListView(
+          physics: AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(16, 6, 16, 24),
+          children: [
           TextField(
             controller: _queryCtrl,
             decoration: InputDecoration(
@@ -190,6 +193,7 @@ class _SearchScreenState extends State<SearchScreen> {
           ] else
             ...results.map((p) => _card(p)),
         ],
+        ),
       ),
     );
   }
