@@ -379,6 +379,17 @@ class ProfileScreen extends StatelessWidget {
                           label: Text('Update my location'),
                         ),
                       ),
+                    if (store.postalAreaError != null)
+                      Padding(
+                        padding: EdgeInsets.only(top: 6),
+                        child: Text(
+                          store.postalAreaError!,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: MitraColors.muted,
+                          ),
+                        ),
+                      ),
                   ] else
                     Padding(
                       padding: EdgeInsets.only(top: 4),

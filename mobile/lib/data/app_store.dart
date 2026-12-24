@@ -33,6 +33,7 @@ class AppStore extends ChangeNotifier {
   String? _locationMatchingError;
   Map<String, String> _locationBands = {};
   Map<String, int> _locationOrder = {};
+  String? _postalAreaError;
 
   AppStore({this.supabaseEnabled = false, this.mockDataPreview = false}) {
     if (supabaseEnabled) {
@@ -54,6 +55,11 @@ class AppStore extends ChangeNotifier {
           _locationMatchingError = null;
           _locationBands.clear();
           _locationOrder.clear();
+          _postalAreaError = null;
+          _currentUser = _currentUser.copyWith(
+            pincode: '',
+            samePostalArea: false,
+          );
           notifyListeners();
         }
       });
@@ -90,6 +96,7 @@ class AppStore extends ChangeNotifier {
   String? get locationMatchingError => _locationMatchingError;
   Map<String, String> get locationBands => Map.unmodifiable(_locationBands);
   Map<String, int> get locationOrder => Map.unmodifiable(_locationOrder);
+  String? get postalAreaError => _postalAreaError;
 
   Profile get currentUser => _currentUser;
   List<Profile> get allUsers => List.unmodifiable(_users);
@@ -230,6 +237,11 @@ class AppStore extends ChangeNotifier {
     _locationMatchingError = null;
     _locationBands.clear();
     _locationOrder.clear();
+    _postalAreaError = null;
+    _currentUser = _currentUser.copyWith(
+      pincode: '',
+      samePostalArea: false,
+    );
     await Supabase.instance.client.auth.signOut();
     _requests = [];
     _conversations = [];
@@ -337,6 +349,7 @@ class AppStore extends ChangeNotifier {
           )
           .toList();
       await _refreshLocationMatchingData();
+      await _refreshPostalAreaData();
     } catch (e) {
       debugPrint('Supabase refresh failed: $e');
     } finally {
@@ -480,6 +493,38 @@ class AppStore extends ChangeNotifier {
     }
     _locationBands = bands;
     _locationOrder = order;
+  }
+
+  Future<void> _refreshPostalAreaData() async {
+    try {
+      final client = Supabase.instance.client;
+      final rawPincode =
+          (await client.rpc('get_my_pincode')) as String?;
+      final pincode = rawPincode ?? '';
+      final rows = await client.rpc('get_my_postal_area_matches') as List;
+      final matches =
+          rows.map((raw) => (raw as Map)['profile_id'].toString()).toSet();
+
+      _currentUser = _currentUser.copyWith(
+        pincode: pincode,
+        samePostalArea: false,
+      );
+      _users = _users
+          .map(
+            (profile) => profile.copyWith(
+              samePostalArea: matches.contains(profile.id),
+            ),
+          )
+          .toList();
+      _postalAreaError = null;
+    } on PostgrestException catch (e) {
+      _postalAreaError =
+          'Pincode matching is unavailable. Check the Supabase migration.';
+      _users = _users
+          .map((profile) => profile.copyWith(samePostalArea: false))
+          .toList();
+      debugPrint('Supabase pincode matching refresh failed: $e');
+    }
   }
 
   void _subscribeRealtime() {
@@ -777,6 +822,7 @@ class AppStore extends ChangeNotifier {
         bio: updated.bio.trim(),
         city: updated.city.trim(),
         locality: updated.locality.trim(),
+        pincode: updated.pincode.trim(),
         hometown: updated.hometown.trim(),
         discoveryRange: updated.discoveryRange,
         school: updated.school.trim(),
@@ -797,9 +843,22 @@ class AppStore extends ChangeNotifier {
         hideCompanyUntilConnected: updated.hideCompanyUntilConnected,
       );
       try {
-        await Supabase.instance.client
-            .from('profiles')
-            .upsert(payload.toDbJson());
+        final client = Supabase.instance.client;
+        await client.from('profiles').upsert(payload.toDbJson());
+        if (payload.pincode.isNotEmpty || _currentUser.pincode.isNotEmpty) {
+          try {
+            await client.rpc(
+              'save_my_pincode',
+              params: {'p_pincode': payload.pincode},
+            );
+          } on PostgrestException catch (e) {
+            await refreshFromSupabase();
+            return 'Profile saved, but pincode could not be updated: ${e.message}';
+          } catch (e) {
+            await refreshFromSupabase();
+            return 'Profile saved, but pincode could not be updated: $e';
+          }
+        }
         await refreshFromSupabase();
         _needsOnboarding = false;
         notifyListeners();
