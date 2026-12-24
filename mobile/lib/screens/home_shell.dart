@@ -52,7 +52,7 @@ class _HomeShellState extends State<HomeShell> {
     return AnimatedBuilder(
       animation: widget.store,
       builder: (context, _) {
-        if (!widget.store.isSignedIn) {
+        if (!widget.store.isSignedIn && !widget.store.isMockDataPreview) {
           return AuthScreen(store: widget.store);
         }
 

@@ -12,7 +12,9 @@ const _personalDomains = {
 
 ({bool verified, String verifiedBy}) detectVerification(String email) {
   final parts = email.trim().toLowerCase().split('@');
-  if (parts.length != 2 || parts[1].isEmpty || _personalDomains.contains(parts[1])) {
+  if (parts.length != 2 ||
+      parts[1].isEmpty ||
+      _personalDomains.contains(parts[1])) {
     return (verified: false, verifiedBy: '');
   }
   final domain = parts[1];
@@ -24,37 +26,138 @@ const _personalDomains = {
   return (verified: true, verifiedBy: 'Work email');
 }
 
-/// Plain-English area band — never exposes exact km distance (ADR 0003).
-String areaProximityLabel(Profile user, Profile other) {
+const _locationDistanceBands = {
+  'Within 2 km',
+  'Within 4 km',
+  'Within 6 km',
+  'Within 8 km',
+  'Within 10 km',
+};
+
+String locationBandForDistance(double distanceKm) {
+  if (!distanceKm.isFinite || distanceKm < 0) return '';
+  if (distanceKm <= 2) return 'Within 2 km';
+  if (distanceKm <= 4) return 'Within 4 km';
+  if (distanceKm <= 6) return 'Within 6 km';
+  if (distanceKm <= 8) return 'Within 8 km';
+  if (distanceKm <= 10) return 'Within 10 km';
+  return 'Same city';
+}
+
+bool hasNearbyLocation(
+  Profile profile, {
+  Map<String, String> locationBands = const {},
+  Map<String, int> locationOrder = const {},
+}) {
+  final band = locationBands[profile.id];
+  return locationOrder.containsKey(profile.id) ||
+      _locationDistanceBands.contains(band) ||
+      band == 'Same area' ||
+      band == 'Nearby' ||
+      (profile.internalProximityHint > 0 &&
+          profile.internalProximityHint <= 10);
+}
+
+int compareLocationPriority(
+  Profile a,
+  Profile b,
+  Profile viewer, {
+  Map<String, String> locationBands = const {},
+  Map<String, int> locationOrder = const {},
+}) {
+  double? sortValue(Profile profile) {
+    final order = locationOrder[profile.id];
+    if (order != null) return order.toDouble();
+    if (profile.internalProximityHint > 0 &&
+        profile.internalProximityHint <= 10) {
+      return profile.internalProximityHint;
+    }
+    return switch (locationBands[profile.id]) {
+      'Within 2 km' || 'Same area' => 2,
+      'Within 4 km' => 4,
+      'Within 6 km' || 'Nearby' => 6,
+      'Within 8 km' => 8,
+      'Within 10 km' => 10,
+      _ => null,
+    };
+  }
+
+  final aDistance = sortValue(a);
+  final bDistance = sortValue(b);
+  if (aDistance != null && bDistance != null) {
+    return aDistance.compareTo(bDistance);
+  }
+  if (aDistance != null) return -1;
+  if (bDistance != null) return 1;
+
+  final aSameLocality = a.city == viewer.city &&
+      a.locality.isNotEmpty &&
+      a.locality == viewer.locality;
+  final bSameLocality = b.city == viewer.city &&
+      b.locality.isNotEmpty &&
+      b.locality == viewer.locality;
+  if (aSameLocality != bSameLocality) {
+    return aSameLocality ? -1 : 1;
+  }
+  return 0;
+}
+
+String areaProximityLabel(
+  Profile user,
+  Profile other, {
+  Map<String, String> locationBands = const {},
+}) {
   if (other.city.isEmpty || other.city != user.city) return '';
+  final locationBand = locationBands[other.id];
+  if (locationBand != null) return locationBand;
+  if (other.internalProximityHint > 0) {
+    return locationBandForDistance(other.internalProximityHint);
+  }
   if (user.locality.isNotEmpty &&
       other.locality.isNotEmpty &&
       user.locality == other.locality) {
     return 'Same area';
   }
-  if (other.internalProximityHint > 0 && other.internalProximityHint <= 6.0) {
-    return 'Nearby';
-  }
   return 'Same city';
 }
 
-bool canViewerSeeProfile(Profile viewer, Profile target, Set<String> blockedIds) {
-  if (!target.visible || target.id == viewer.id || blockedIds.contains(target.id)) {
+bool isWithinDiscoveryRange(
+  Profile user,
+  Profile other, {
+  Map<String, String> locationBands = const {},
+}) {
+  final band = areaProximityLabel(user, other, locationBands: locationBands);
+  return switch (user.discoveryRange) {
+    'Same area' => band == 'Within 2 km' || band == 'Same area',
+    'Nearby' =>
+      _locationDistanceBands.contains(band) ||
+          band == 'Same area' ||
+          band == 'Nearby',
+    _ => band.isNotEmpty,
+  };
+}
+
+bool canViewerSeeProfile(
+    Profile viewer, Profile target, Set<String> blockedIds) {
+  if (!target.visible ||
+      target.id == viewer.id ||
+      blockedIds.contains(target.id)) {
     return false;
   }
   return switch (target.whoCanSee) {
     WhoCanSee.everyone => true,
-    WhoCanSee.sameCollege =>
-      viewer.college.isNotEmpty &&
-          target.college.isNotEmpty &&
-          viewer.college == target.college,
+    WhoCanSee.sameCollege => viewer.college.isNotEmpty &&
+        target.college.isNotEmpty &&
+        viewer.college == target.college,
     WhoCanSee.womenOnly => viewer.gender == 'Woman',
   };
 }
 
 String displayWorkLabel(Profile target, {required bool connected}) {
   if (target.hideCompanyUntilConnected && !connected) {
-    return target.profession.isNotEmpty ? target.profession : 'Hidden until connected';
+    return target.profession.isNotEmpty
+        ? target.profession
+        : 'Hidden until connected';
   }
   if (target.company.isNotEmpty && target.profession.isNotEmpty) {
     return '${target.profession} at ${target.company}';
@@ -81,7 +184,8 @@ List<String> sharedDetails(Profile user, Profile other) {
   for (final lang in user.languages.where(other.languages.contains).take(2)) {
     out.add('Both speak $lang');
   }
-  for (final interest in user.interests.where(other.interests.contains).take(2)) {
+  for (final interest
+      in user.interests.where(other.interests.contains).take(2)) {
     out.add('Both enjoy ${interest.toLowerCase()}');
   }
   return out;
@@ -106,6 +210,8 @@ List<Profile> filterProfiles({
   required SearchFilters filters,
   required Profile currentUser,
   required Set<String> blockedIds,
+  Map<String, String> locationBands = const {},
+  Map<String, int> locationOrder = const {},
 }) {
   final q = filters.query.trim().toLowerCase();
   final results = profiles.where((p) {
@@ -126,29 +232,46 @@ List<Profile> filterProfiles({
       if (!hay.contains(q)) return false;
     }
     if (filters.city.isNotEmpty && p.city != filters.city) return false;
-    if (filters.locality.isNotEmpty && p.locality != filters.locality) return false;
+    if (filters.locality.isNotEmpty && p.locality != filters.locality) {
+      return false;
+    }
     if (filters.areaBand.isNotEmpty) {
-      final band = areaProximityLabel(currentUser, p);
-      if (filters.areaBand == 'Same area' && band != 'Same area') return false;
+      final band = areaProximityLabel(
+        currentUser,
+        p,
+        locationBands: locationBands,
+      );
+      if (filters.areaBand == 'Same area' &&
+          band != 'Same area' &&
+          band != 'Within 2 km') {
+        return false;
+      }
       if (filters.areaBand == 'Nearby' &&
           band != 'Same area' &&
-          band != 'Nearby') {
+          band != 'Nearby' &&
+          !_locationDistanceBands.contains(band)) {
         return false;
       }
       if (filters.areaBand == 'Same city' && p.city != currentUser.city) {
         return false;
       }
     }
-    if (filters.college.isNotEmpty && p.college != filters.college) return false;
+    if (filters.college.isNotEmpty && p.college != filters.college) {
+      return false;
+    }
     if (filters.company.isNotEmpty &&
         (p.hideCompanyUntilConnected || p.company != filters.company)) {
       return false;
     }
-    if (filters.hometown.isNotEmpty && p.hometown != filters.hometown) return false;
-    if (filters.language.isNotEmpty && !p.languages.contains(filters.language)) {
+    if (filters.hometown.isNotEmpty && p.hometown != filters.hometown) {
       return false;
     }
-    if (filters.interest.isNotEmpty && !p.interests.contains(filters.interest)) {
+    if (filters.language.isNotEmpty &&
+        !p.languages.contains(filters.language)) {
+      return false;
+    }
+    if (filters.interest.isNotEmpty &&
+        !p.interests.contains(filters.interest)) {
       return false;
     }
     return true;
@@ -156,26 +279,43 @@ List<Profile> filterProfiles({
 
   switch (filters.sort) {
     case SortMode.sameArea:
-      int rank(Profile p) {
-        final band = areaProximityLabel(currentUser, p);
-        return switch (band) {
-          'Same area' => 0,
-          'Nearby' => 1,
-          'Same city' => 2,
-          _ => 3,
-        };
-      }
       results.sort((a, b) {
-        final byArea = rank(a).compareTo(rank(b));
-        if (byArea != 0) return byArea;
+        final byLocation = compareLocationPriority(
+          a,
+          b,
+          currentUser,
+          locationBands: locationBands,
+          locationOrder: locationOrder,
+        );
+        if (byLocation != 0) return byLocation;
         return matchingScore(currentUser, b)
             .compareTo(matchingScore(currentUser, a));
       });
     case SortMode.recent:
-      results.sort((a, b) => b.joinedAt.compareTo(a.joinedAt));
+      results.sort((a, b) {
+        final byLocation = compareLocationPriority(
+          a,
+          b,
+          currentUser,
+          locationBands: locationBands,
+          locationOrder: locationOrder,
+        );
+        if (byLocation != 0) return byLocation;
+        return b.joinedAt.compareTo(a.joinedAt);
+      });
     case SortMode.relevance:
-      results.sort((a, b) =>
-          matchingScore(currentUser, b).compareTo(matchingScore(currentUser, a)));
+      results.sort((a, b) {
+        final byLocation = compareLocationPriority(
+          a,
+          b,
+          currentUser,
+          locationBands: locationBands,
+          locationOrder: locationOrder,
+        );
+        if (byLocation != 0) return byLocation;
+        return matchingScore(currentUser, b)
+            .compareTo(matchingScore(currentUser, a));
+      });
   }
   return results;
 }
@@ -217,8 +357,18 @@ String shortTime(DateTime date) {
     return '$hour12:$min $suffix';
   }
   const months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
   ];
   return '${months[local.month - 1]} ${local.day}';
 }

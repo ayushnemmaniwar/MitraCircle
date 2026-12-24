@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../data/app_store.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -17,9 +18,7 @@ class ProfileScreen extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     final err = await store.saveProfile(updated);
     if (err != null) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(err)),
-      );
+      messenger.showSnackBar(SnackBar(content: Text(err)));
     }
   }
 
@@ -46,6 +45,35 @@ class ProfileScreen extends StatelessWidget {
       messenger.showSnackBar(
         SnackBar(content: Text(err ?? 'Profile photo updated!')),
       );
+    }
+  }
+
+  Future<void> _setLocationMatching(BuildContext context, bool enabled) async {
+    try {
+      await store.setLocationMatchingEnabled(enabled);
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString().replaceFirst('Bad state: ', ''))),
+        );
+      }
+    }
+  }
+
+  Future<void> _refreshLocation(BuildContext context) async {
+    try {
+      await store.refreshMyLocation();
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Nearby matching location updated')),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString().replaceFirst('Bad state: ', ''))),
+        );
+      }
     }
   }
 
@@ -139,14 +167,16 @@ class ProfileScreen extends StatelessWidget {
                             SizedBox(height: 4),
                             Text(
                               [
-                                if (p.locality.isNotEmpty) p.locality,
-                                p.city,
-                              ].join(', ') +
+                                    if (p.locality.isNotEmpty) p.locality,
+                                    p.city,
+                                  ].join(', ') +
                                   (p.hometown.isNotEmpty
                                       ? ' · From ${p.hometown}'
                                       : ''),
                               style: TextStyle(
-                                  fontSize: 12, color: MitraColors.muted),
+                                fontSize: 12,
+                                color: MitraColors.muted,
+                              ),
                             ),
                           ],
                         ),
@@ -177,12 +207,17 @@ class ProfileScreen extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('Profile completeness',
-                          style: TextStyle(fontWeight: FontWeight.w700)),
-                      Text('$completion%',
-                          style: TextStyle(
-                              fontWeight: FontWeight.w800,
-                              color: MitraColors.violetDark)),
+                      Text(
+                        'Profile completeness',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      Text(
+                        '$completion%',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: MitraColors.violetDark,
+                        ),
+                      ),
                     ],
                   ),
                   SizedBox(height: 8),
@@ -197,7 +232,10 @@ class ProfileScreen extends StatelessWidget {
                     SizedBox(height: 8),
                     Text(
                       'A more complete profile helps you show up in more matches and earn trust faster.',
-                      style: TextStyle(fontSize: 11.5, color: MitraColors.muted),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: MitraColors.muted,
+                      ),
                     ),
                   ],
                 ],
@@ -213,27 +251,38 @@ class ProfileScreen extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.shield_outlined,
-                          size: 18, color: MitraColors.green),
+                      Icon(
+                        Icons.shield_outlined,
+                        size: 18,
+                        color: MitraColors.green,
+                      ),
                       SizedBox(width: 7),
-                      Text('Your privacy, your way',
-                          style: TextStyle(
-                              fontSize: 14.5, fontWeight: FontWeight.w800)),
+                      Text(
+                        'Your privacy, your way',
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ],
                   ),
                   SizedBox(height: 6),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: Text('Profile visible in discovery',
-                        style: TextStyle(fontSize: 13)),
+                    title: Text(
+                      'Profile visible in discovery',
+                      style: TextStyle(fontSize: 13),
+                    ),
                     value: p.visible,
                     onChanged: (v) =>
                         _updatePrivacy(context, p.copyWith(visible: v)),
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: Text('Hide company until connected',
-                        style: TextStyle(fontSize: 13)),
+                    title: Text(
+                      'Hide company until connected',
+                      style: TextStyle(fontSize: 13),
+                    ),
                     value: p.hideCompanyUntilConnected,
                     onChanged: (v) => _updatePrivacy(
                       context,
@@ -247,8 +296,10 @@ class ProfileScreen extends StatelessWidget {
                       labelText: 'Who can see my profile?',
                     ),
                     items: WhoCanSee.values
-                        .map((w) =>
-                            DropdownMenuItem(value: w, child: Text(w.label)))
+                        .map(
+                          (w) =>
+                              DropdownMenuItem(value: w, child: Text(w.label)),
+                        )
                         .toList(),
                     onChanged: (w) {
                       if (w != null) {
@@ -262,18 +313,84 @@ class ProfileScreen extends StatelessWidget {
                     decoration: InputDecoration(
                       labelText: 'Discovery range (no exact km shown)',
                     ),
-                    items: ['Same area', 'Nearby', 'Whole city']
-                        .map((r) => DropdownMenuItem(value: r, child: Text(r)))
-                        .toList(),
+                    items: [
+                      DropdownMenuItem(
+                        value: 'Same area',
+                        child: Text('Same area (up to 2 km)'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'Nearby',
+                        child: Text('Nearby (up to 10 km)'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'Whole city',
+                        child: Text('Whole city'),
+                      ),
+                    ],
                     onChanged: (r) {
                       if (r != null) {
-                        _updatePrivacy(
-                          context,
-                          p.copyWith(discoveryRange: r),
-                        );
+                        _updatePrivacy(context, p.copyWith(discoveryRange: r));
                       }
                     },
                   ),
+                  SizedBox(height: 10),
+                  if (store.supabaseEnabled) ...[
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        'Use my location for nearby matches',
+                        style: TextStyle(fontSize: 13),
+                      ),
+                      subtitle: Text(
+                        'Your coordinates are stored privately for matching and '
+                        'deleted when you turn this off. Others see only area '
+                        'labels. No background tracking.',
+                        style: TextStyle(fontSize: 11.5),
+                      ),
+                      value: store.locationMatchingEnabled,
+                      onChanged: store.locationMatchingBusy
+                          ? null
+                          : (enabled) => _setLocationMatching(context, enabled),
+                    ),
+                    if (store.locationMatchingBusy)
+                      LinearProgressIndicator(
+                        minHeight: 3,
+                        color: MitraColors.violet,
+                      ),
+                    if (store.locationMatchingError != null)
+                      Padding(
+                        padding: EdgeInsets.only(top: 6),
+                        child: Text(
+                          store.locationMatchingError!,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: MitraColors.muted,
+                          ),
+                        ),
+                      ),
+                    if (store.locationMatchingEnabled)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: store.locationMatchingBusy
+                              ? null
+                              : () => _refreshLocation(context),
+                          icon: Icon(Icons.my_location, size: 16),
+                          label: Text('Update my location'),
+                        ),
+                      ),
+                  ] else
+                    Padding(
+                      padding: EdgeInsets.only(top: 4),
+                      child: Text(
+                        'Secure location matching is available when connected '
+                        'to Supabase.',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: MitraColors.muted,
+                        ),
+                      ),
+                    ),
                   SizedBox(height: 8),
                   Divider(color: MitraColors.line),
                   ListTile(
@@ -287,13 +404,22 @@ class ProfileScreen extends StatelessWidget {
                       store.blockedIds.isEmpty
                           ? 'Blocked people'
                           : 'Blocked people (${store.blockedIds.length})',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     subtitle: Text(
                       'Review or unblock people you have blocked',
-                      style: TextStyle(fontSize: 11.5, color: MitraColors.muted),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: MitraColors.muted,
+                      ),
                     ),
-                    trailing: Icon(Icons.chevron_right, color: MitraColors.subtle),
+                    trailing: Icon(
+                      Icons.chevron_right,
+                      color: MitraColors.subtle,
+                    ),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute(
                         builder: (_) => BlockedUsersScreen(store: store),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../data/app_store.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -22,12 +23,44 @@ class DiscoverScreen extends StatelessWidget {
     final me = store.currentUser;
     final firstName = me.name.split(' ').first;
     final completion = profileCompletion(me);
-    final users = store.visibleUsers;
-    final topMatches = [...users]
-      ..sort((a, b) => matchingScore(me, b).compareTo(matchingScore(me, a)));
-    final sameArea = users
-        .where((u) => areaProximityLabel(me, u) == 'Same area')
+    final locationBands = store.locationBands;
+    final locationOrder = store.locationOrder;
+    final users = store.visibleUsers
+        .where(
+          (u) => isWithinDiscoveryRange(me, u, locationBands: locationBands),
+        )
         .toList();
+    final topMatches = [...users]
+      ..sort((a, b) {
+        final byLocation = compareLocationPriority(
+          a,
+          b,
+          me,
+          locationBands: locationBands,
+          locationOrder: locationOrder,
+        );
+        if (byLocation != 0) return byLocation;
+        return matchingScore(me, b).compareTo(matchingScore(me, a));
+      });
+    final nearbyMatches =
+        users
+            .where(
+              (u) => hasNearbyLocation(
+                u,
+                locationBands: locationBands,
+                locationOrder: locationOrder,
+              ),
+            )
+            .toList()
+          ..sort(
+            (a, b) => compareLocationPriority(
+              a,
+              b,
+              me,
+              locationBands: locationBands,
+              locationOrder: locationOrder,
+            ),
+          );
     final sameCollege = users
         .where((u) => me.college.isNotEmpty && u.college == me.college)
         .toList();
@@ -42,8 +75,11 @@ class DiscoverScreen extends StatelessWidget {
           Padding(
             padding: EdgeInsets.only(right: 14),
             child: Chip(
-              avatar: Icon(Icons.location_on_outlined,
-                  size: 14, color: MitraColors.violet),
+              avatar: Icon(
+                Icons.location_on_outlined,
+                size: 14,
+                color: MitraColors.violet,
+              ),
               label: Text(me.city, style: TextStyle(fontSize: 11.5)),
             ),
           ),
@@ -55,144 +91,158 @@ class DiscoverScreen extends StatelessWidget {
           physics: AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
-          Container(
-            padding: EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              gradient: LinearGradient(
-                colors: [Color(0xFF6355BD), Color(0xFF8B7BDE)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'WELCOME TO ${me.city.toUpperCase()}',
+            if (store.isMockDataPreview)
+              Padding(
+                padding: EdgeInsets.only(bottom: 10),
+                child: Text(
+                  'LOCAL MOCK PREVIEW · Changes reset when the app reloads',
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: 1.1,
-                    color: Colors.white70,
+                    letterSpacing: 0.4,
+                    color: MitraColors.muted,
                   ),
-                ),
-                SizedBox(height: 6),
-                Text(
-                  'Hello, $firstName',
-                  style: TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                  ),
-                ),
-                SizedBox(height: 4),
-                Text(
-                  'Verified peers who share your college, hometown, or language.',
-                  style: TextStyle(fontSize: 13, color: Colors.white70),
-                ),
-                SizedBox(height: 14),
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: MitraColors.violetDark,
-                  ),
-                  onPressed: onOpenSearch,
-                  icon: Icon(Icons.search, size: 17),
-                  label: Text('Find your people'),
-                ),
-              ],
-            ),
-          ),
-          if (completion < 70) ...[
-            SizedBox(height: 12),
-            Card(
-              color: MitraColors.violetSoft,
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.auto_awesome_outlined,
-                      size: 20,
-                      color: MitraColors.violetDark,
-                    ),
-                    SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Your profile is $completion% complete',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w800,
-                              color: MitraColors.ink,
-                            ),
-                          ),
-                          SizedBox(height: 2),
-                          Text(
-                            'Finish it to get better matches and more reach.',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: MitraColors.violetDark,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    SizedBox(width: 8),
-                    TextButton(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => EditProfileScreen(store: store),
-                        ),
-                      ),
-                      child: Text(
-                        'Complete',
-                        style: TextStyle(fontWeight: FontWeight.w800),
-                      ),
-                    ),
-                  ],
+                  textAlign: TextAlign.center,
                 ),
               ),
+            Container(
+              padding: EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                gradient: LinearGradient(
+                  colors: [Color(0xFF6355BD), Color(0xFF8B7BDE)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'WELCOME TO ${me.city.toUpperCase()}',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.1,
+                      color: Colors.white70,
+                    ),
+                  ),
+                  SizedBox(height: 6),
+                  Text(
+                    'Hello, $firstName',
+                    style: TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    'Verified peers who share your college, hometown, or language.',
+                    style: TextStyle(fontSize: 13, color: Colors.white70),
+                  ),
+                  SizedBox(height: 14),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: MitraColors.violetDark,
+                    ),
+                    onPressed: onOpenSearch,
+                    icon: Icon(Icons.search, size: 17),
+                    label: Text('Find your people'),
+                  ),
+                ],
+              ),
             ),
-          ],
-          SizedBox(height: 22),
-          _SectionHeader(
-            title: 'People you might click with',
-            subtitle: 'Matched by shared background & interests.',
-            onSeeAll: onOpenSearch,
-          ),
-          ...topMatches.take(4).map((p) => _cardWrap(context, p)),
-          if (sameArea.isNotEmpty) ...[
-            SizedBox(height: 16),
+            if (completion < 70) ...[
+              SizedBox(height: 12),
+              Card(
+                color: MitraColors.violetSoft,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.auto_awesome_outlined,
+                        size: 20,
+                        color: MitraColors.violetDark,
+                      ),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Your profile is $completion% complete',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                                color: MitraColors.ink,
+                              ),
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              'Finish it to get better matches and more reach.',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: MitraColors.violetDark,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      SizedBox(width: 8),
+                      TextButton(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => EditProfileScreen(store: store),
+                          ),
+                        ),
+                        child: Text(
+                          'Complete',
+                          style: TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+            SizedBox(height: 22),
             _SectionHeader(
-              title: 'In ${me.locality}',
-              subtitle: 'Same general area — exact distance is never shown.',
+              title: 'People you might click with',
+              subtitle: 'Matched by shared background & interests.',
               onSeeAll: onOpenSearch,
             ),
-            ...sameArea.take(3).map((p) => _cardWrap(context, p)),
+            ...topMatches.take(4).map((p) => _cardWrap(context, p)),
+            if (nearbyMatches.isNotEmpty) ...[
+              SizedBox(height: 16),
+              _SectionHeader(
+                title: 'Nearby by distance',
+                subtitle: 'Location matches are ordered nearest first. Distances are rounded.',
+                onSeeAll: onOpenSearch,
+              ),
+              ...nearbyMatches.take(3).map((p) => _cardWrap(context, p)),
+            ],
+            if (sameCollege.isNotEmpty) ...[
+              SizedBox(height: 16),
+              _SectionHeader(
+                title: 'From ${me.college}',
+                subtitle: 'Familiar faces from your campus.',
+                onSeeAll: onOpenSearch,
+              ),
+              ...sameCollege.take(3).map((p) => _cardWrap(context, p)),
+            ],
+            if (sameLang.isNotEmpty) ...[
+              SizedBox(height: 16),
+              _SectionHeader(
+                title: 'A familiar hello',
+                subtitle: 'People who speak a language you share.',
+                onSeeAll: onOpenSearch,
+              ),
+              ...sameLang.take(3).map((p) => _cardWrap(context, p)),
+            ],
           ],
-          if (sameCollege.isNotEmpty) ...[
-            SizedBox(height: 16),
-            _SectionHeader(
-              title: 'From ${me.college}',
-              subtitle: 'Familiar faces from your campus.',
-              onSeeAll: onOpenSearch,
-            ),
-            ...sameCollege.take(3).map((p) => _cardWrap(context, p)),
-          ],
-          if (sameLang.isNotEmpty) ...[
-            SizedBox(height: 16),
-            _SectionHeader(
-              title: 'A familiar hello',
-              subtitle: 'People who speak a language you share.',
-              onSeeAll: onOpenSearch,
-            ),
-            ...sameLang.take(3).map((p) => _cardWrap(context, p)),
-          ],
-        ],
         ),
       ),
     );
@@ -255,13 +305,18 @@ class _SectionHeader extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title,
-                    style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        color: MitraColors.ink)),
-                Text(subtitle,
-                    style: TextStyle(fontSize: 11.5, color: MitraColors.muted)),
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: MitraColors.ink,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  style: TextStyle(fontSize: 11.5, color: MitraColors.muted),
+                ),
               ],
             ),
           ),
