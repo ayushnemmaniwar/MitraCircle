@@ -222,4 +222,10 @@ void main() {
       '$expectedHour:$expectedMin $expectedSuffix',
     );
   });
+
+  test('profileCompletion counts avatar toward completeness score', () {
+    final withoutPhoto = baseUser.copyWith(avatar: '');
+    final withPhoto = baseUser.copyWith(avatar: 'https://example.com/a.jpg');
+    expect(profileCompletion(withPhoto), greaterThan(profileCompletion(withoutPhoto)));
+  });
 }

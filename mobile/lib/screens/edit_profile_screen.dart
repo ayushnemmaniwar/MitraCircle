@@ -284,6 +284,23 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               ),
             ),
           ),
+          SizedBox(height: 10),
+          Row(
+            children: [
+              Icon(Icons.auto_awesome_outlined,
+                  size: 15, color: MitraColors.violetDark),
+              SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  'Adding a photo, bio, college, company, and interests gives your profile better reach.',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: MitraColors.muted,
+                  ),
+                ),
+              ),
+            ],
+          ),
           SizedBox(height: 16),
           _sectionTitle('Basics'),
           TextField(

@@ -241,7 +241,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           Text(
             _step == 1
                 ? 'No exact address or religion required.'
-                : 'Just enough to find familiar faces safely.',
+                : 'Optional fields help too — more complete profiles get better matches and more reach.',
             style: TextStyle(fontSize: 13, color: MitraColors.muted),
           ),
           SizedBox(height: 18),

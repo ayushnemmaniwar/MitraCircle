@@ -4,6 +4,7 @@ import '../models.dart';
 import '../theme.dart';
 import '../utils.dart';
 import '../widgets/common.dart';
+import 'edit_profile_screen.dart';
 
 class DiscoverScreen extends StatelessWidget {
   final AppStore store;
@@ -20,6 +21,7 @@ class DiscoverScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final me = store.currentUser;
     final firstName = me.name.split(' ').first;
+    final completion = profileCompletion(me);
     final users = store.visibleUsers;
     final topMatches = [...users]
       ..sort((a, b) => matchingScore(me, b).compareTo(matchingScore(me, a)));
@@ -99,6 +101,60 @@ class DiscoverScreen extends StatelessWidget {
               ],
             ),
           ),
+          if (completion < 70) ...[
+            SizedBox(height: 12),
+            Card(
+              color: MitraColors.violetSoft,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.auto_awesome_outlined,
+                      size: 20,
+                      color: MitraColors.violetDark,
+                    ),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Your profile is $completion% complete',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: MitraColors.ink,
+                            ),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'Finish it to get better matches and more reach.',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: MitraColors.violetDark,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    SizedBox(width: 8),
+                    TextButton(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => EditProfileScreen(store: store),
+                        ),
+                      ),
+                      child: Text(
+                        'Complete',
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
           SizedBox(height: 22),
           _SectionHeader(
             title: 'People you might click with',

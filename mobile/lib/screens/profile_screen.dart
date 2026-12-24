@@ -193,6 +193,13 @@ class ProfileScreen extends StatelessWidget {
                     backgroundColor: MitraColors.line,
                     color: MitraColors.violet,
                   ),
+                  if (completion < 100) ...[
+                    SizedBox(height: 8),
+                    Text(
+                      'A more complete profile helps you show up in more matches and earn trust faster.',
+                      style: TextStyle(fontSize: 11.5, color: MitraColors.muted),
+                    ),
+                  ],
                 ],
               ),
             ),
