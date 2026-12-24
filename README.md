@@ -4,6 +4,7 @@ Find verified peers who share your college, hometown, company, or language when 
 
 Built with **Flutter** and **Supabase** ([ADR 0007](docs/adr/0007-choose-flutter-and-supabase-for-mobile.md)).
 
+- **What users can do today:** [`docs/USER_FLOWS.md`](docs/USER_FLOWS.md)
 - **What's done & what's next:** [`docs/ROADMAP.md`](docs/ROADMAP.md)
 - **Decision records:** [`docs/adr/`](docs/adr/README.md)
 
