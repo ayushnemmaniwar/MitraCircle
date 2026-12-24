@@ -74,10 +74,6 @@ class AppStore extends ChangeNotifier {
       .where((u) => canViewerSeeProfile(_currentUser, u, _blockedIds))
       .toList();
 
-  int get sentToday => requestsSentToday(_requests, _currentUser.id);
-  int get requestsLeftToday =>
-      (dailyRequestLimit - sentToday).clamp(0, dailyRequestLimit);
-
   int get incomingRequestCount => _requests
       .where((r) =>
           r.status == RequestStatus.pending &&
@@ -327,9 +323,6 @@ class AppStore extends ChangeNotifier {
   Future<String?> sendRequest(Profile target, String note) async {
     final trimmed = note.trim();
     if (trimmed.length < 8) return 'Add a short intro (at least a few words).';
-    if (requestsLeftToday <= 0) {
-      return 'Daily limit of $dailyRequestLimit requests reached. Try again tomorrow.';
-    }
 
     if (isSignedIn) {
       try {

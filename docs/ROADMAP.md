@@ -25,8 +25,7 @@ For *why* we made key product/tech decisions, see [`docs/adr/`](adr/README.md).
 - [x] Coarse area bands only (`Same area` / `Nearby` / `Same city`) — no exact km distance
 
 ### Connections & Chat
-- [x] Send connection requests with a required short intro note (`8–200` chars)
-- [x] Anti-spam cap of **3 connection requests per day** (enforced on server)
+- [x] Send connection requests with a required short intro note (`8–200` chars) — no daily request cap ([ADR 0013](adr/0013-remove-daily-connection-request-limit.md))
 - [x] Accept / decline incoming requests + tab badge count
 - [x] 1:1 Realtime chat restricted strictly to mutually accepted, non-blocked connections
 - [x] Icebreaker / chat starter prompts
@@ -63,7 +62,6 @@ For *why* we made key product/tech decisions, see [`docs/adr/`](adr/README.md).
 - [ ] **In-app notifications inbox** — view past alerts and mark them read (`public.notifications` table is already live)
 - [ ] **Notification controls / quiet hours** — let users mute message pushes without turning off requests
 - [ ] **Edit / delete own connection request or message** (e.g. withdraw pending request, unsent message)
-- [ ] **Reset daily 3-request cap at IST midnight** (currently resets at UTC midnight / `05:30 IST`)
 - [ ] **Google OAuth verification** — move Google Cloud consent screen out of "Testing" mode so any Gmail user can log in without allowlisting
 - [ ] **Enable Leaked Password Protection** in Supabase Auth settings (flagged by security advisor)
 

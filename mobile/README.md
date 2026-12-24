@@ -4,7 +4,7 @@ Cross-platform Android/iOS mobile app built per **ADR 0007** (`Flutter + Supabas
 
 - **No exact km distances:** shows only plain area bands (`Same area`, `Nearby`, `Same city`).
 - **Verification badges:** college/work email domain detection + `Verified profiles only` filter.
-- **Anti-spam requests:** short intro note required + `3 requests/day` cap + one-tap starter chips.
+- **Anti-spam requests:** short intro note required + one-tap starter chips.
 - **Privacy controls:** `Everyone` / `Same college only` / `Women only` visibility + `Hide company until connected`.
 - **Chat safety & starters:** 3 one-tap icebreaker chips + `Block` / `Report` menu inside chat.
 - **Empty-search fallback:** shows broader nearby suggestions when strict filters return `0` results.

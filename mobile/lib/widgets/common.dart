@@ -269,16 +269,6 @@ Future<void> showIntroRequestSheet(
   required Profile target,
 }) async {
   final firstName = target.name.split(' ').first;
-  if (store.requestsLeftToday <= 0) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Daily limit reached ($dailyRequestLimit/day) — try again tomorrow.',
-        ),
-      ),
-    );
-    return;
-  }
 
   final starters = [
     store.currentUser.college.isNotEmpty &&
@@ -329,14 +319,6 @@ Future<void> showIntroRequestSheet(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
                           color: MitraColors.ink,
-                        ),
-                      ),
-                      Text(
-                        '${store.requestsLeftToday} of $dailyRequestLimit requests left today',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          color: MitraColors.violetDark,
-                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ],

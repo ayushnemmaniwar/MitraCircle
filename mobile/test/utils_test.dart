@@ -84,25 +84,6 @@ void main() {
     expect(canViewerSeeProfile(baseUser, sameCollege, {'c1'}), false);
   });
 
-  test('requestsSentToday counts non-cancelled requests from today', () {
-    final now = DateTime(2026, 12, 23, 12, 0);
-    final reqs = [
-      ConnectionRequest(
-        id: '1', fromId: 'u1', toId: 'u2', status: RequestStatus.pending,
-        createdAt: DateTime(2026, 12, 23, 9, 0), note: 'Hi from Kondapur!',
-      ),
-      ConnectionRequest(
-        id: '2', fromId: 'u1', toId: 'u3', status: RequestStatus.cancelled,
-        createdAt: DateTime(2026, 12, 23, 10, 0), note: 'Hi there!',
-      ),
-      ConnectionRequest(
-        id: '3', fromId: 'u1', toId: 'u4', status: RequestStatus.pending,
-        createdAt: DateTime(2026, 12, 22, 18, 0), note: 'Yesterday note',
-      ),
-    ];
-    expect(requestsSentToday(reqs, 'u1', now: now), 1);
-  });
-
   test('displayWorkLabel hides company until connected when requested', () {
     final target = Profile(
       id: 'p2',

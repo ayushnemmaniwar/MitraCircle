@@ -36,8 +36,7 @@ A plain-English guide to every action, notification, and rule in the app — wri
 ---
 
 ## 3. Connecting With Someone
-- **Send a connection request** — requires a short intro message (`8–200` characters) so requests feel genuine.
-- **Daily request limit:** up to **3 intro requests per day** per account (prevents spam).
+- **Send a connection request** — requires a short intro message (`8–200` characters) so requests feel genuine. There is no daily limit on how many people you can reach out to.
 - **View all requests in the Circles tab:**
   - *Connected* — people you can message
   - *Received* — incoming requests with their intro note (shows a count badge on the tab)
@@ -96,6 +95,6 @@ You'll receive a push notification (even when the app is closed) when:
 - Minimum age: **18** (if age is filled in)
 - Never asked for or stored: **exact home/PG address**, **GPS location**, **exact km distance**, or **religion**
 - Bio limit: **400 characters**
-- Intro request note: **8–200 characters** · max **3 requests/day**
+- Intro request note: **8–200 characters** (no daily limit)
 - Message length: **1–2,000 characters**
 - Interests: up to **3**

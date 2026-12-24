@@ -106,7 +106,7 @@ create table public.blocks (
 
 create index idx_blocks_blocked_id on public.blocks (blocked_id);
 
--- 3. CONNECTION REQUESTS (requires intro note + 3/day cap enforced by trigger)
+-- 3. CONNECTION REQUESTS (requires intro note; unique pending pair constraint)
 create table public.connection_requests (
   id uuid primary key default gen_random_uuid(),
   from_id uuid not null references public.profiles (id) on delete cascade,
@@ -124,28 +124,6 @@ create unique index idx_unique_pending_pair
 
 create index idx_requests_from_created on public.connection_requests (from_id, created_at desc);
 create index idx_requests_to_status on public.connection_requests (to_id, status);
-
-create or replace function app_private.enforce_daily_request_limit()
-returns trigger language plpgsql security definer set search_path = '' as $$
-declare
-  sent_today int;
-begin
-  select count(*) into sent_today
-  from public.connection_requests
-  where from_id = new.from_id
-    and status <> 'cancelled'
-    and created_at >= date_trunc('day', now());
-
-  if sent_today >= 3 then
-    raise exception 'Daily limit of 3 connection requests reached';
-  end if;
-  return new;
-end;
-$$;
-
-create trigger trg_enforce_daily_request_limit
-  before insert on public.connection_requests
-  for each row execute function app_private.enforce_daily_request_limit();
 
 -- 4. MESSAGES (only allowed between mutually accepted, non-blocked connections)
 create table public.messages (
