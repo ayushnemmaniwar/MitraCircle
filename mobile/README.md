@@ -6,7 +6,7 @@ Cross-platform Android, iOS, and web app built per **ADR 0007** (`Flutter + Supa
 - **Verification badges:** college/work email domain detection + `Verified profiles only` filter.
 - **Anti-spam requests:** short intro note required + one-tap starter chips.
 - **Privacy controls:** `Everyone` / `Same college only` / `Women only` visibility + `Hide company until connected`.
-- **Optional location matching:** one-time opt-in location updates; coordinates remain in a private Supabase schema and matching returns rounded distance bands plus ordering, never exact distances.
+- **Optional location matching:** request foreground location permission once after first-time profile setup; users can decline or change this later in Profile. Coordinates remain in a private Supabase schema and matching returns rounded distance bands plus ordering, never exact distances.
 - **Chat safety & starters:** 3 one-tap icebreaker chips + `Block` / `Report` menu inside chat.
 - **Empty-search fallback:** shows broader nearby suggestions when strict filters return `0` results.
 
@@ -49,7 +49,7 @@ flutter run \
 Without Supabase credentials or `MOCK_DATA_PREVIEW=true`, the app shows the
 authentication screen and does not open the seeded profiles.
 
-Location matching is available on Android and web after applying the migration. Web geolocation requires browser permission and a secure context (localhost or HTTPS). iOS still needs its runner and `NSLocationWhenInUseUsageDescription` configured before location matching can be used there.
+Location matching is available on Android, iOS, and web after applying the migration. Android declares coarse and fine location permissions, and iOS includes `NSLocationWhenInUseUsageDescription`. Web geolocation requires browser permission and a secure context (localhost or HTTPS).
 
 ## Tests & Static Analysis
 

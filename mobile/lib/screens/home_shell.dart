@@ -22,6 +22,8 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
   String? _openChatUserId;
+  bool _wasRequiredOnboarding = false;
+  String? _locationPromptedForUserId;
 
   @override
   void initState() {
@@ -47,12 +49,35 @@ class _HomeShellState extends State<HomeShell> {
     });
   }
 
+  void _requestLocationAfterOnboarding(BuildContext context, String userId) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted ||
+          !context.mounted ||
+          !widget.store.isSignedIn ||
+          widget.store.currentUser.id != userId) {
+        return;
+      }
+
+      try {
+        await widget.store.setLocationMatchingEnabled(true);
+      } catch (e) {
+        if (!mounted || !context.mounted) return;
+        final message = e.toString().replaceFirst('Bad state: ', '');
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$message You can change this in Profile.')),
+        );
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: widget.store,
       builder: (context, _) {
         if (!widget.store.isSignedIn && !widget.store.isMockDataPreview) {
+          _wasRequiredOnboarding = false;
+          _locationPromptedForUserId = null;
           return AuthScreen(store: widget.store);
         }
 
@@ -79,11 +104,21 @@ class _HomeShellState extends State<HomeShell> {
         }
 
         if (widget.store.needsOnboarding) {
+          _wasRequiredOnboarding = true;
           return OnboardingScreen(
             store: widget.store,
             requiredFirstTime: true,
           );
         }
+
+        if (_wasRequiredOnboarding &&
+            !widget.store.locationMatchingEnabled &&
+            _locationPromptedForUserId != widget.store.currentUser.id) {
+          final userId = widget.store.currentUser.id;
+          _locationPromptedForUserId = userId;
+          _requestLocationAfterOnboarding(context, userId);
+        }
+        _wasRequiredOnboarding = false;
 
         final pendingCount = widget.store.incomingRequestCount;
 
