@@ -200,6 +200,7 @@ int requestsSentToday(
 
 int profileCompletion(Profile p) {
   final checks = [
+    p.avatar.isNotEmpty,
     p.name.isNotEmpty,
     p.age != null,
     p.bio.isNotEmpty,

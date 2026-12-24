@@ -3,6 +3,7 @@ import '../data/app_store.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../utils.dart';
+import '../widgets/avatar_picker.dart';
 import '../widgets/common.dart';
 import 'blocked_users_screen.dart';
 import 'edit_profile_screen.dart';
@@ -18,6 +19,32 @@ class ProfileScreen extends StatelessWidget {
     if (err != null) {
       messenger.showSnackBar(
         SnackBar(content: Text(err)),
+      );
+    }
+  }
+
+  Future<void> _changePhoto(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final picked = await showAvatarPickerSheet(
+      context,
+      hasExistingPhoto: store.currentUser.avatar.isNotEmpty,
+    );
+    if (picked == null) return;
+
+    String? err;
+    if (picked.action == AvatarAction.remove) {
+      err = await store.removeAvatar();
+      messenger.showSnackBar(
+        SnackBar(content: Text(err ?? 'Profile photo removed.')),
+      );
+    } else if (picked.image != null) {
+      err = await store.updateAvatar(
+        picked.image!.bytes,
+        ext: picked.image!.ext,
+        contentType: picked.image!.contentType,
+      );
+      messenger.showSnackBar(
+        SnackBar(content: Text(err ?? 'Profile photo updated!')),
       );
     }
   }
@@ -65,7 +92,35 @@ class ProfileScreen extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      MitraAvatar(profile: p, size: 64),
+                      GestureDetector(
+                        onTap: () => _changePhoto(context),
+                        child: Stack(
+                          children: [
+                            MitraAvatar(profile: p, size: 64),
+                            Positioned(
+                              right: 0,
+                              bottom: 0,
+                              child: Container(
+                                width: 22,
+                                height: 22,
+                                decoration: BoxDecoration(
+                                  color: MitraColors.violet,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: Colors.white,
+                                    width: 2,
+                                  ),
+                                ),
+                                child: Icon(
+                                  Icons.camera_alt,
+                                  size: 11,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                       SizedBox(width: 14),
                       Expanded(
                         child: Column(
@@ -138,6 +193,13 @@ class ProfileScreen extends StatelessWidget {
                     backgroundColor: MitraColors.line,
                     color: MitraColors.violet,
                   ),
+                  if (completion < 100) ...[
+                    SizedBox(height: 8),
+                    Text(
+                      'A more complete profile helps you show up in more matches and earn trust faster.',
+                      style: TextStyle(fontSize: 11.5, color: MitraColors.muted),
+                    ),
+                  ],
                 ],
               ),
             ),

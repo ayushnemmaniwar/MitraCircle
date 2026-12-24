@@ -88,33 +88,42 @@ class ConnectionsScreen extends StatelessWidget {
     String mode,
   ) {
     if (items.isEmpty) {
-      return Padding(
-        padding: EdgeInsets.all(16),
-        child: EmptyStateCard(
-          icon: mode == 'received'
-              ? Icons.favorite_border
-              : mode == 'sent'
-                  ? Icons.send_outlined
-                  : Icons.group_outlined,
-          title: mode == 'received'
-              ? 'No pending requests'
-              : mode == 'sent'
-                  ? 'No sent requests'
-                  : 'Your circle is just starting',
-          description: mode == 'received'
-              ? 'Incoming intro requests will appear here with the sender’s note.'
-              : 'Find verified peers who share your background.',
-          actionLabel: 'Discover people',
-          onAction: onDiscover,
+      return RefreshIndicator(
+        onRefresh: () => store.refreshFromSupabase(),
+        child: ListView(
+          physics: AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.all(16),
+          children: [
+            EmptyStateCard(
+              icon: mode == 'received'
+                  ? Icons.favorite_border
+                  : mode == 'sent'
+                      ? Icons.send_outlined
+                      : Icons.group_outlined,
+              title: mode == 'received'
+                  ? 'No pending requests'
+                  : mode == 'sent'
+                      ? 'No sent requests'
+                      : 'Your circle is just starting',
+              description: mode == 'received'
+                  ? 'Incoming intro requests will appear here with the sender’s note.'
+                  : 'Find verified peers who share your background.',
+              actionLabel: 'Discover people',
+              onAction: onDiscover,
+            ),
+          ],
         ),
       );
     }
 
-    return ListView.separated(
-      padding: EdgeInsets.all(16),
-      itemCount: items.length,
-      separatorBuilder: (_, __) => SizedBox(height: 10),
-      itemBuilder: (ctx, i) {
+    return RefreshIndicator(
+      onRefresh: () => store.refreshFromSupabase(),
+      child: ListView.separated(
+        physics: AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.all(16),
+        itemCount: items.length,
+        separatorBuilder: (_, __) => SizedBox(height: 10),
+        itemBuilder: (ctx, i) {
         final req = items[i];
         final otherId =
             req.fromId == store.currentUser.id ? req.toId : req.fromId;
@@ -294,6 +303,7 @@ class ConnectionsScreen extends StatelessWidget {
           ),
         );
       },
+      ),
     );
   }
 }

@@ -4,6 +4,8 @@ import '../data/mock_data.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../utils.dart';
+import '../widgets/avatar_picker.dart';
+import '../widgets/common.dart';
 
 class OnboardingScreen extends StatefulWidget {
   final AppStore store;
@@ -32,6 +34,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   late WhoCanSee _whoCanSee;
   late final Set<String> _languages;
   late final Set<String> _interests;
+  PickedAvatar? _pendingAvatar;
   String? _error;
 
   @override
@@ -80,6 +83,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _companyCtrl.dispose();
     _hometownCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickPhoto() async {
+    final result = await showAvatarPickerSheet(
+      context,
+      hasExistingPhoto: _pendingAvatar != null,
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      _pendingAvatar =
+          result.action == AvatarAction.remove ? null : result.image;
+    });
   }
 
   Future<void> _next() async {
@@ -154,6 +169,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       return;
     }
 
+    if (_pendingAvatar != null && widget.store.isSignedIn) {
+      final photoErr = await widget.store.updateAvatar(
+        _pendingAvatar!.bytes,
+        ext: _pendingAvatar!.ext,
+        contentType: _pendingAvatar!.contentType,
+      );
+      if (photoErr != null && mounted) {
+        messenger.showSnackBar(
+          SnackBar(content: Text('Profile saved, but photo failed: $photoErr')),
+        );
+      }
+    }
+
     final saved = widget.store.currentUser;
     if (!widget.requiredFirstTime && nav.canPop()) {
       nav.pop();
@@ -213,7 +241,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           Text(
             _step == 1
                 ? 'No exact address or religion required.'
-                : 'Just enough to find familiar faces safely.',
+                : 'Optional fields help too — more complete profiles get better matches and more reach.',
             style: TextStyle(fontSize: 13, color: MitraColors.muted),
           ),
           SizedBox(height: 18),
@@ -270,6 +298,58 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               },
             ),
           ] else ...[
+            Row(
+              children: [
+                GestureDetector(
+                  onTap: _saving ? null : _pickPhoto,
+                  child: _pendingAvatar != null
+                      ? ClipOval(
+                          child: Image.memory(
+                            _pendingAvatar!.bytes,
+                            width: 60,
+                            height: 60,
+                            fit: BoxFit.cover,
+                          ),
+                        )
+                      : MitraAvatar(
+                          profile: widget.store.currentUser,
+                          size: 60,
+                        ),
+                ),
+                SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      TextButton.icon(
+                        onPressed: _saving ? null : _pickPhoto,
+                        style: TextButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        icon: Icon(Icons.camera_alt_outlined, size: 17),
+                        label: Text(
+                          _pendingAvatar != null
+                              ? 'Change photo'
+                              : 'Add profile photo (optional)',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      SizedBox(height: 2),
+                      Text(
+                        'JPG, PNG, or WebP · max 2 MB',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: MitraColors.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: 16),
             DropdownButtonFormField<String>(
               initialValue: _locality,
               decoration: InputDecoration(

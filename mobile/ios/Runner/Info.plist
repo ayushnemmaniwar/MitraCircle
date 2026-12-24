@@ -39,6 +39,10 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a profile photo to help others recognize you.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choose a profile photo to help others recognize you.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>MitraCircle uses your location once when you opt in to nearby matching so we can show coarse area labels (Same area, Nearby, Same city). Your coordinates stay private and are never tracked in the background.</string>
 	<key>UIApplicationSceneManifest</key>
