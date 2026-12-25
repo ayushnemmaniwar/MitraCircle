@@ -7,6 +7,8 @@ import '../theme.dart';
 import '../utils.dart';
 import '../widgets/avatar_picker.dart';
 import '../widgets/common.dart';
+import '../widgets/locality_autocomplete.dart';
+import '../widgets/multi_select_chip_input.dart';
 
 class OnboardingScreen extends StatefulWidget {
   final AppStore store;
@@ -28,6 +30,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   late final TextEditingController _emailCtrl;
   late final TextEditingController _cityCtrl;
   late final TextEditingController _pincodeCtrl;
+  late final TextEditingController _schoolCtrl;
   late final TextEditingController _collegeCtrl;
   late final TextEditingController _companyCtrl;
   late final TextEditingController _hometownCtrl;
@@ -37,6 +40,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   late final Set<String> _languages;
   late final Set<String> _interests;
   PickedAvatar? _pendingAvatar;
+  late Set<String> _previousCompanies;
   String? _error;
 
   @override
@@ -56,6 +60,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _pincodeCtrl = TextEditingController(
       text: prefillFromAuth ? me.pincode : '',
     );
+    _schoolCtrl = TextEditingController(
+      text: prefillFromAuth ? me.school : '',
+    );
     _collegeCtrl = TextEditingController(
       text: prefillFromAuth ? me.college : '',
     );
@@ -65,7 +72,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _hometownCtrl = TextEditingController(
       text: prefillFromAuth ? me.hometown : '',
     );
-    _locality = prefillFromAuth && localityOptions.contains(me.locality)
+    _locality = prefillFromAuth && me.locality.isNotEmpty
         ? me.locality
         : localityOptions.first;
     const validGenders = ['Prefer not to say', 'Woman', 'Man', 'Non-binary'];
@@ -77,6 +84,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ? Set<String>.from(me.languages)
         : {'English'};
     _interests = prefillFromAuth ? Set<String>.from(me.interests) : {};
+    _previousCompanies =
+        prefillFromAuth ? Set<String>.from(me.previousCompanies) : {};
   }
 
   @override
@@ -85,6 +94,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _emailCtrl.dispose();
     _cityCtrl.dispose();
     _pincodeCtrl.dispose();
+    _schoolCtrl.dispose();
     _collegeCtrl.dispose();
     _companyCtrl.dispose();
     _hometownCtrl.dispose();
@@ -129,6 +139,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       setState(() => _error = 'Enter a valid 6-digit pincode or leave it blank.');
       return;
     }
+    if (_locality.isEmpty) {
+      setState(() => _error = 'Choose a general area from the suggestions.');
+      return;
+    }
+    if (_interests.length < 3 || _interests.length > 5) {
+      setState(() => _error = 'Choose 3 to 5 interests to continue.');
+      return;
+    }
 
     setState(() {
       _saving = true;
@@ -152,11 +170,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       locality: _locality,
       pincode: pincode,
       hometown: _hometownCtrl.text.trim(),
-      school: widget.store.isSignedIn ? existing.school : '',
+      school: _schoolCtrl.text.trim(),
       college: _collegeCtrl.text.trim(),
       graduationYear: widget.store.isSignedIn ? existing.graduationYear : '',
       company: _companyCtrl.text.trim(),
-      previousCompany: widget.store.isSignedIn ? existing.previousCompany : '',
+      previousCompanies: _previousCompanies.toList(),
       profession: widget.store.isSignedIn ? existing.profession : '',
       languages: _languages.toList(),
       interests: _interests.toList(),
@@ -363,16 +381,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               ],
             ),
             SizedBox(height: 16),
-            DropdownButtonFormField<String>(
+            LocalityAutocomplete(
               initialValue: _locality,
-              decoration: InputDecoration(
-                  labelText: 'General area (no exact address)'),
-              items: localityOptions
-                  .map((l) => DropdownMenuItem(value: l, child: Text(l)))
-                  .toList(),
-              onChanged: (v) {
-                if (v != null) setState(() => _locality = v);
-              },
+              label: 'General area (no exact address)',
+              onChanged: (_) => setState(() => _locality = ''),
+              onSelected: (value) => setState(() => _locality = value),
+            ),
+            SizedBox(height: 12),
+            TextField(
+              controller: _schoolCtrl,
+              textCapitalization: TextCapitalization.words,
+              decoration: InputDecoration(labelText: 'School (optional)'),
             ),
             SizedBox(height: 12),
             TextField(
@@ -398,6 +417,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               decoration: InputDecoration(labelText: 'Company (optional)'),
             ),
             SizedBox(height: 12),
+            MultiSelectChipInput(
+              title: 'Previous employers (optional)',
+              addLabel: 'Add a previous employer',
+              selectionHint: 'Optional · 0–5',
+              options: const [],
+              selectedValues: _previousCompanies,
+              minSelections: 0,
+              maxSelections: 5,
+              onChanged: (values) =>
+                  setState(() => _previousCompanies = values),
+            ),
+            SizedBox(height: 12),
             TextField(
               controller: _hometownCtrl,
               decoration: InputDecoration(labelText: 'Hometown (optional)'),
@@ -414,49 +445,26 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               },
             ),
             SizedBox(height: 14),
-            Text('Languages', style: TextStyle(fontWeight: FontWeight.w700)),
-            SizedBox(height: 6),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: languageOptions
-                  .map(
-                    (l) => FilterChip(
-                      label: Text(l),
-                      selected: _languages.contains(l),
-                      onSelected: (sel) => setState(() {
-                        if (sel) {
-                          _languages.add(l);
-                        } else if (_languages.length > 1) {
-                          _languages.remove(l);
-                        }
-                      }),
-                    ),
-                  )
-                  .toList(),
+            MultiSelectChipInput(
+              title: 'Languages',
+              addLabel: 'Add a language',
+              selectionHint: 'Select at least 1',
+              options: languageOptions,
+              selectedValues: _languages,
+              minSelections: 1,
+              lockMinimumSelection: true,
+              onChanged: (values) => setState(() => _languages = values),
             ),
             SizedBox(height: 14),
-            Text('Interests (pick up to 3)',
-                style: TextStyle(fontWeight: FontWeight.w700)),
-            SizedBox(height: 6),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: interestOptions
-                  .map(
-                    (i) => FilterChip(
-                      label: Text(i),
-                      selected: _interests.contains(i),
-                      onSelected: (sel) => setState(() {
-                        if (sel && _interests.length < 3) {
-                          _interests.add(i);
-                        } else {
-                          _interests.remove(i);
-                        }
-                      }),
-                    ),
-                  )
-                  .toList(),
+            MultiSelectChipInput(
+              title: 'Interests',
+              addLabel: 'Add an interest',
+              selectionHint: 'Choose 3–5',
+              options: interestOptions,
+              selectedValues: _interests,
+              minSelections: 3,
+              maxSelections: 5,
+              onChanged: (values) => setState(() => _interests = values),
             ),
           ],
           if (_error != null) ...[

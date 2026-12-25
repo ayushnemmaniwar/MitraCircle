@@ -37,7 +37,7 @@ flutter build web \
 ## Connect Supabase (Real Auth, Postgres, RLS & Realtime Chat)
 
 1. Create a free project on [supabase.com](https://supabase.com).
-2. Run [`../supabase/schema.sql`](../supabase/schema.sql), then the [location matching](../supabase/migrations/20261224110000_optional_location_matching.sql), [4/7/10 km bands](../supabase/migrations/20261224164500_location_distance_bands_4_7_10.sql), and [private pincode matching](../supabase/migrations/20261224203500_optional_private_pincode_matching.sql) migrations in order, in the Supabase SQL Editor.
+2. Run [`../supabase/schema.sql`](../supabase/schema.sql), then the [location matching](../supabase/migrations/20261224110000_optional_location_matching.sql), [4/7/10 km bands](../supabase/migrations/20261224164500_location_distance_bands_4_7_10.sql), [private pincode matching](../supabase/migrations/20261224203500_optional_private_pincode_matching.sql), and [previous employers](../supabase/migrations/20261225131000_previous_employers.sql) migrations in order, in the Supabase SQL Editor.
 3. Launch with your project credentials:
 
 ```bash

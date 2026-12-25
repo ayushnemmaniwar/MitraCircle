@@ -36,7 +36,7 @@ Because Supabase exposes `public` tables directly over PostgREST, every rule mus
 Implement the live backend in Postgres 17 (Mumbai `ap-south-1`, defined in [`supabase/schema.sql`](../../supabase/schema.sql)) with the following structure and security model:
 
 ### 1. Core Tables (5 tables in `public`)
-- **`public.profiles`** — keyed 1:1 to `auth.users(id)` (`on delete cascade`). Stores only onboarding and filter fields (`city`, coarse `locality`, `hometown`, `school`, `college`, `graduation_year`, `company`, `previous_company`, `profession`, `languages[]`, `interests[]`, `discovery_range` ∈ `Same area | Nearby | Whole city`, privacy toggles, and verification status). Intentionally omits exact home/PG addresses, coordinates/km distances, and religion.
+- **`public.profiles`** — keyed 1:1 to `auth.users(id)` (`on delete cascade`). Stores only onboarding and filter fields (`city`, coarse `locality`, `hometown`, `school`, `college`, `graduation_year`, `company`, `previous_companies[]`, `profession`, `languages[]`, `interests[]`, `discovery_range` ∈ `Same area | Nearby | Whole city`, privacy toggles, and verification status). `previous_company` remains as a backward-compatible field. Intentionally omits exact home/PG addresses, coordinates/km distances, and religion.
 - **`public.blocks`** — composite PK `(blocker_id, blocked_id)` with `blocker_id <> blocked_id`. Drives bilateral hiding across discovery, connection requests, and messaging.
 - **`public.connection_requests`** — tracks `pending | accepted | rejected | cancelled` between `from_id` and `to_id`, requires an intro `note` (`8–200` trimmed chars), enforces a unique pending request per unordered pair (`least(from_id, to_id), greatest(from_id, to_id)`), and enforces the **3/day cap** (excluding `cancelled`) via a `BEFORE INSERT` trigger.
 - **`public.messages`** — stores 1:1 text messages (`1–2000` trimmed chars) restricted strictly to mutually accepted, non-blocked pairs.
@@ -52,7 +52,7 @@ All `SECURITY DEFINER` functions and triggers live in a non-exposed `app_private
 ### 3. Safe Read View (`public.public_profiles`)
 - Created `WITH (security_invoker = true)` so it always respects underlying RLS on `public.profiles`.
 - Masks `email` as `''` for every row except the viewer's own.
-- Masks `company` and `previous_company` as `''` when `hide_company_until_connected = true` and the viewer is neither the owner nor mutually connected.
+- Masks `company`, `previous_company`, and `previous_companies[]` when `hide_company_until_connected = true` and the viewer is neither the owner nor mutually connected.
 
 ### 4. Strict Data API Grants & RLS Policies
 - All `anon` privileges are revoked from the 5 tables and `public.public_profiles` (unauthenticated REST calls return `HTTP 401`).

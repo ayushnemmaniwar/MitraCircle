@@ -7,6 +7,8 @@ import '../theme.dart';
 import '../utils.dart';
 import '../widgets/avatar_picker.dart';
 import '../widgets/common.dart';
+import '../widgets/locality_autocomplete.dart';
+import '../widgets/multi_select_chip_input.dart';
 
 class EditProfileScreen extends StatefulWidget {
   final AppStore store;
@@ -29,20 +31,20 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late final TextEditingController _ageCtrl;
   late final TextEditingController _bioCtrl;
   late final TextEditingController _cityCtrl;
-  late final TextEditingController _localityCtrl;
   late final TextEditingController _pincodeCtrl;
+  late String _locality;
   late final TextEditingController _hometownCtrl;
   late final TextEditingController _schoolCtrl;
   late final TextEditingController _collegeCtrl;
   late final TextEditingController _gradYearCtrl;
   late final TextEditingController _professionCtrl;
   late final TextEditingController _companyCtrl;
-  late final TextEditingController _prevCompanyCtrl;
   late String _gender;
   late final Set<String> _languages;
   late final Set<String> _interests;
   PickedAvatar? _pendingAvatar;
   bool _removeAvatar = false;
+  late Set<String> _previousCompanies;
   bool _saving = false;
   String? _error;
 
@@ -54,7 +56,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _ageCtrl = TextEditingController(text: p.age?.toString() ?? '');
     _bioCtrl = TextEditingController(text: p.bio);
     _cityCtrl = TextEditingController(text: p.city);
-    _localityCtrl = TextEditingController(text: p.locality);
+    _locality = p.locality;
     _pincodeCtrl = TextEditingController(text: p.pincode);
     _hometownCtrl = TextEditingController(text: p.hometown);
     _schoolCtrl = TextEditingController(text: p.school);
@@ -62,7 +64,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _gradYearCtrl = TextEditingController(text: p.graduationYear);
     _professionCtrl = TextEditingController(text: p.profession);
     _companyCtrl = TextEditingController(text: p.company);
-    _prevCompanyCtrl = TextEditingController(text: p.previousCompany);
+    _previousCompanies = Set<String>.from(p.previousCompanies);
     _gender = _genderOptions.contains(p.gender) ? p.gender : 'Prefer not to say';
     _languages = Set<String>.from(p.languages.isEmpty ? ['English'] : p.languages);
     _interests = Set<String>.from(p.interests);
@@ -74,7 +76,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _ageCtrl.dispose();
     _bioCtrl.dispose();
     _cityCtrl.dispose();
-    _localityCtrl.dispose();
     _pincodeCtrl.dispose();
     _hometownCtrl.dispose();
     _schoolCtrl.dispose();
@@ -82,7 +83,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _gradYearCtrl.dispose();
     _professionCtrl.dispose();
     _companyCtrl.dispose();
-    _prevCompanyCtrl.dispose();
     super.dispose();
   }
 
@@ -124,6 +124,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
     if (!isValidOptionalPincode(pincode)) {
       setState(() => _error = 'Enter a valid 6-digit pincode or leave it blank.');
+      return;
+    }
+    if (_interests.length < 3 || _interests.length > 5) {
+      setState(() => _error = 'Choose 3 to 5 interests.');
       return;
     }
     if (bio.length > 400) {
@@ -177,7 +181,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       gender: _gender,
       bio: bio,
       city: city,
-      locality: _localityCtrl.text.trim(),
+      locality: _locality.trim(),
       pincode: pincode,
       hometown: _hometownCtrl.text.trim(),
       discoveryRange: existing.discoveryRange,
@@ -185,7 +189,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       college: _collegeCtrl.text.trim(),
       graduationYear: _gradYearCtrl.text.trim(),
       company: _companyCtrl.text.trim(),
-      previousCompany: _prevCompanyCtrl.text.trim(),
+      previousCompanies: _previousCompanies.toList(),
       profession: _professionCtrl.text.trim(),
       languages: _languages.toList(),
       interests: _interests.toList(),
@@ -367,31 +371,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             decoration: InputDecoration(labelText: 'Current city'),
           ),
           SizedBox(height: 12),
-          TextField(
-            controller: _localityCtrl,
-            textCapitalization: TextCapitalization.words,
-            decoration: InputDecoration(
-              labelText: 'General area / locality',
-              hintText: 'e.g. Kondapur, Madhapur',
-            ),
-          ),
-          SizedBox(height: 8),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: localityOptions
-                  .map(
-                    (loc) => Padding(
-                      padding: EdgeInsets.only(right: 6),
-                      child: ActionChip(
-                        label: Text(loc, style: TextStyle(fontSize: 11.5)),
-                        onPressed: () =>
-                            setState(() => _localityCtrl.text = loc),
-                      ),
-                    ),
-                  )
-                  .toList(),
-            ),
+          LocalityAutocomplete(
+            initialValue: _locality,
+            label: 'General area / locality',
+            onChanged: (value) => setState(() => _locality = value),
+            onSelected: (value) => setState(() => _locality = value),
           ),
           SizedBox(height: 12),
           TextField(
@@ -427,7 +411,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 child: TextField(
                   controller: _schoolCtrl,
                   textCapitalization: TextCapitalization.words,
-                  decoration: InputDecoration(labelText: 'School'),
+                  decoration: InputDecoration(labelText: 'School (optional)'),
                 ),
               ),
               SizedBox(width: 12),
@@ -457,52 +441,38 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             decoration: InputDecoration(labelText: 'Current company'),
           ),
           SizedBox(height: 12),
-          TextField(
-            controller: _prevCompanyCtrl,
-            textCapitalization: TextCapitalization.words,
-            decoration: InputDecoration(labelText: 'Previous company'),
+          MultiSelectChipInput(
+            title: 'Previous employers (optional)',
+            addLabel: 'Add a previous employer',
+            selectionHint: 'Optional · 0–5',
+            options: const [],
+            selectedValues: _previousCompanies,
+            minSelections: 0,
+            maxSelections: 5,
+            onChanged: (values) =>
+                setState(() => _previousCompanies = values),
           ),
           SizedBox(height: 18),
-          _sectionTitle('Languages'),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: languageOptions
-                .map(
-                  (l) => FilterChip(
-                    label: Text(l),
-                    selected: _languages.contains(l),
-                    onSelected: (sel) => setState(() {
-                      if (sel) {
-                        _languages.add(l);
-                      } else if (_languages.length > 1) {
-                        _languages.remove(l);
-                      }
-                    }),
-                  ),
-                )
-                .toList(),
+          MultiSelectChipInput(
+            title: 'Languages',
+            addLabel: 'Add a language',
+            selectionHint: 'Select at least 1',
+            options: languageOptions,
+            selectedValues: _languages,
+            minSelections: 1,
+            lockMinimumSelection: true,
+            onChanged: (values) => setState(() => _languages = values),
           ),
           SizedBox(height: 18),
-          _sectionTitle('Interests (up to 3)'),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: interestOptions
-                .map(
-                  (i) => FilterChip(
-                    label: Text(i),
-                    selected: _interests.contains(i),
-                    onSelected: (sel) => setState(() {
-                      if (sel && _interests.length < 3) {
-                        _interests.add(i);
-                      } else {
-                        _interests.remove(i);
-                      }
-                    }),
-                  ),
-                )
-                .toList(),
+          MultiSelectChipInput(
+            title: 'Interests',
+            addLabel: 'Add an interest',
+            selectionHint: 'Choose 3–5',
+            options: interestOptions,
+            selectedValues: _interests,
+            minSelections: 3,
+            maxSelections: 5,
+            onChanged: (values) => setState(() => _interests = values),
           ),
           if (_error != null) ...[
             SizedBox(height: 14),

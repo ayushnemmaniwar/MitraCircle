@@ -40,7 +40,7 @@ class Profile {
   final String college;
   final String graduationYear;
   final String company;
-  final String previousCompany;
+  final List<String> previousCompanies;
   final String profession;
   final List<String> languages;
   final List<String> interests;
@@ -70,7 +70,7 @@ class Profile {
     this.college = '',
     this.graduationYear = '',
     this.company = '',
-    this.previousCompany = '',
+    this.previousCompanies = const [],
     this.profession = '',
     this.languages = const [],
     this.interests = const [],
@@ -100,7 +100,7 @@ class Profile {
     String? college,
     String? graduationYear,
     String? company,
-    String? previousCompany,
+    List<String>? previousCompanies,
     String? profession,
     List<String>? languages,
     List<String>? interests,
@@ -128,7 +128,7 @@ class Profile {
       college: college ?? this.college,
       graduationYear: graduationYear ?? this.graduationYear,
       company: company ?? this.company,
-      previousCompany: previousCompany ?? this.previousCompany,
+      previousCompanies: previousCompanies ?? this.previousCompanies,
       profession: profession ?? this.profession,
       languages: languages ?? this.languages,
       interests: interests ?? this.interests,
@@ -160,7 +160,14 @@ class Profile {
         college: (json['college'] as String?) ?? '',
         graduationYear: (json['graduation_year'] as String?) ?? '',
         company: (json['company'] as String?) ?? '',
-        previousCompany: (json['previous_company'] as String?) ?? '',
+        previousCompanies: json['previous_companies'] is List
+            ? (json['previous_companies'] as List)
+                .map((e) => e.toString())
+                .toList()
+            : switch (json['previous_company']) {
+                String value when value.trim().isNotEmpty => [value.trim()],
+                _ => const [],
+              },
         profession: (json['profession'] as String?) ?? '',
         languages: ((json['languages'] as List?) ?? const [])
             .map((e) => e.toString())
@@ -194,7 +201,10 @@ class Profile {
         'college': college,
         'graduation_year': graduationYear,
         'company': company,
-        'previous_company': previousCompany,
+        'previous_companies': previousCompanies,
+        'previous_company': previousCompanies.isNotEmpty
+            ? previousCompanies.first
+            : '',
         'profession': profession,
         'languages': languages,
         'interests': interests,

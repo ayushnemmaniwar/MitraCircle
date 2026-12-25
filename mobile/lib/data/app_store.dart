@@ -829,7 +829,10 @@ class AppStore extends ChangeNotifier {
         college: updated.college.trim(),
         graduationYear: updated.graduationYear.trim(),
         company: updated.company.trim(),
-        previousCompany: updated.previousCompany.trim(),
+        previousCompanies: updated.previousCompanies
+            .map((company) => company.trim())
+            .where((company) => company.isNotEmpty)
+            .toList(),
         profession: updated.profession.trim(),
         languages: updated.languages,
         interests: updated.interests,
