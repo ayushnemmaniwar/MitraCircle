@@ -37,8 +37,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   late String _locality;
   late String _gender;
   late WhoCanSee _whoCanSee;
-  late final Set<String> _languages;
-  late final Set<String> _interests;
+  late Set<String> _languages;
+  late Set<String> _interests;
   PickedAvatar? _pendingAvatar;
   late Set<String> _previousCompanies;
   String? _error;

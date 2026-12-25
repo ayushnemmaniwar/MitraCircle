@@ -40,8 +40,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late final TextEditingController _professionCtrl;
   late final TextEditingController _companyCtrl;
   late String _gender;
-  late final Set<String> _languages;
-  late final Set<String> _interests;
+  late Set<String> _languages;
+  late Set<String> _interests;
   PickedAvatar? _pendingAvatar;
   bool _removeAvatar = false;
   late Set<String> _previousCompanies;
