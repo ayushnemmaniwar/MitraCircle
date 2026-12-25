@@ -72,7 +72,7 @@ flutter run -d chrome --web-browser-flag="--window-size=430,900"
 
 ### 2. Run Against Live Supabase
 
-1. Create a Supabase project and apply [`supabase/schema.sql`](supabase/schema.sql), then the [location matching](supabase/migrations/20261224110000_optional_location_matching.sql), [4/7/10 km bands](supabase/migrations/20261224164500_location_distance_bands_4_7_10.sql), and [private pincode matching](supabase/migrations/20261224203500_optional_private_pincode_matching.sql) migrations in order, in the SQL Editor (or via Supabase migrations/MCP).
+1. Create a Supabase project and apply [`supabase/schema.sql`](supabase/schema.sql), then the [location matching](supabase/migrations/20261224110000_optional_location_matching.sql), [4/7/10 km bands](supabase/migrations/20261224164500_location_distance_bands_4_7_10.sql), [private pincode matching](supabase/migrations/20261224203500_optional_private_pincode_matching.sql), and [previous employers](supabase/migrations/20261225131000_previous_employers.sql) migrations in order, in the SQL Editor (or via Supabase migrations/MCP).
 2. In **Authentication → Email Templates → Magic Link**, make sure `{{ .Token }}` is included so sign-in emails contain the **6-digit OTP code** expected by the app.
 3. Run the app with your project URL and **publishable** key (never pass a `service_role` or secret key to the client):
 
@@ -87,10 +87,10 @@ flutter run -d chrome --web-browser-flag="--window-size=430,900" \
 
 ## Database & Security Overview
 
-All rules are enforced in Postgres (not just in the Flutter UI) — see [`supabase/schema.sql`](supabase/schema.sql), the [location migration](supabase/migrations/20261224110000_optional_location_matching.sql), and [ADR 0008](docs/adr/0008-supabase-schema-and-rls-security-design.md):
+All rules are enforced in Postgres (not just in the Flutter UI) — see [`supabase/schema.sql`](supabase/schema.sql), the [location migration](supabase/migrations/20261224110000_optional_location_matching.sql), the [previous employers migration](supabase/migrations/20261225131000_previous_employers.sql), and [ADR 0008](docs/adr/0008-supabase-schema-and-rls-security-design.md):
 
 - **RLS-locked tables:** `profiles`, `blocks`, `connection_requests`, `messages`, `reports`, `device_tokens`, `notifications`, and private `app_private.profile_locations`.
-- **Safe read view:** `public.public_profiles` (`security_invoker = true`) masks `email` for other users and masks `company`/`previous_company` until connected when opted in.
+- **Safe read view:** `public.public_profiles` (`security_invoker = true`) masks `email` for other users and masks company and previous-employer details until connected when opted in.
 - **Private `app_private` schema:** keeps `SECURITY DEFINER` helpers and triggers off the Data API (`compute_profile_verification()`, `enforce_daily_request_limit()`, non-recursive RLS helpers).
 - **Private location storage:** opted-in coordinates and optional pincodes live only in private `app_private` tables, with no direct client table access. Authenticated RPCs return coarse distance bands or same-postal-area matches, never coordinates or pincode values.
 - **Zero anonymous access:** `anon` privileges are revoked from all user tables and `public_profiles`.

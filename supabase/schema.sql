@@ -26,6 +26,7 @@ create table public.profiles (
   graduation_year text not null default '',
   company text not null default '',
   previous_company text not null default '',
+  previous_companies text[] not null default '{}',
   profession text not null default '',
   languages text[] not null default '{}',
   interests text[] not null default '{}',
@@ -270,7 +271,14 @@ select
   p.verified,
   p.verified_by,
   p.discovery_range,
-  p.joined_at
+  p.joined_at,
+  case
+    when p.id = (select auth.uid())
+      or not p.hide_company_until_connected
+      or app_private.are_connected((select auth.uid()), p.id)
+    then p.previous_companies
+    else '{}'::text[]
+  end as previous_companies
 from public.profiles p;
 
 revoke all on public.public_profiles from anon;
